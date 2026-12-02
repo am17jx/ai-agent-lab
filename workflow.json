@@ -1,6 +1,6 @@
 {
   "name": "complaint-workflow",
-  "max_steps": 8,
+  "max_steps": 20,
   "output": "{{steps.responder}}",
   "steps": [
     {
@@ -14,6 +14,7 @@
     {
       "id": "responder",
       "agent": "responder",
+      "max_visits": 3,
       "inputs": {
         "complaint": "{{input.complaint}}",
         "classification": "{{steps.classifier}}",
