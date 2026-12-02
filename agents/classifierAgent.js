@@ -2,7 +2,8 @@ const { askClaude } = require('../lib/askClaude');
 const { parseJson } = require('../lib/parseJson');
 
 // orderId قيمة ولّدها نموذج، فنوحّد شكلها فقط هنا (null إذا ما انذكر).
-// التحقق من صحة الصيغة يصير بالكود قبل تشغيل الأداة (tools/lookupOrder.js)، مو هنا.
+// تحويل الأرقام العربية، والتأكد إن الرقم مذكور فعلًا بالشكوى، والتحقق من الصيغة: كلها بالكود
+// عند نقطة الاستخدام قبل الأداة (prepareOrderLookup في tools/lookupOrder.js)، مو هنا.
 function normalizeOrderId(value) {
   if (value === undefined || value === null) return null;
   if (typeof value === 'number') return String(value);

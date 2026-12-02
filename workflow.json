@@ -20,7 +20,8 @@
       "type": "tool",
       "tool": "lookupOrder",
       "input": {
-        "orderId": "{{steps.classifier.orderId}}"
+        "orderId": "{{steps.classifier.orderId}}",
+        "complaint": "{{input.complaint}}"
       },
       "next": "responder"
     },
