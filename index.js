@@ -4,7 +4,9 @@ const { requestApproval } = require('./lib/approval');
 
 const workflowPath = path.join(__dirname, 'workflow.json');
 const initialInput = {
-  complaint: 'انسحب مني المبلغ مرتين على نفس الطلب، وأريد استرجاع المبلغ',
+  // الشكوى من سطر الأوامر: node index.js "نص الشكوى"
+  complaint:
+    process.argv[2] || 'انسحب مني المبلغ مرتين على الطلب رقم 10234، وأريد استرجاع المبلغ',
 };
 
 runWorkflow(workflowPath, initialInput, { approve: requestApproval })

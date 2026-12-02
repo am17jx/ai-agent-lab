@@ -9,6 +9,19 @@
       "inputs": {
         "complaint": "{{input.complaint}}"
       },
+      "next": {
+        "if": { "field": "steps.classifier.orderId", "equals": null },
+        "then": "responder",
+        "else": "order"
+      }
+    },
+    {
+      "id": "order",
+      "type": "tool",
+      "tool": "lookupOrder",
+      "input": {
+        "orderId": "{{steps.classifier.orderId}}"
+      },
       "next": "responder"
     },
     {
@@ -18,6 +31,7 @@
       "inputs": {
         "complaint": "{{input.complaint}}",
         "classification": "{{steps.classifier}}",
+        "order": "{{steps.order?}}",
         "feedback": "{{steps.reviewer.notes?}}"
       },
       "next": "reviewer"

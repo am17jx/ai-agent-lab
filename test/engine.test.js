@@ -7,8 +7,11 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const { runWorkflow, resolveValue, validateWorkflow } = require('../lib/engine');
-const realWorkflow = require('../workflow.json'); // نختبر ملف الـ workflow الحقيقي بوكلاء وهميين
+const engine = require('../lib/engine');
+const { resolveValue, validateWorkflow } = engine;
+const { lookupOrder, validateOrderId } = require('../tools/lookupOrder'); // الأداة نفسها (بدون registry)
+const { buildResponderPrompt } = require('../agents/responderPrompt'); // دالة نقية، ما تحمّل Claude
+const realWorkflow = require('../workflow.json'); // نختبر ملف الـ workflow الحقيقي بوكلاء وأدوات وهميين
 
 // ---------- أدوات مساعدة ----------
 
@@ -32,7 +35,8 @@ function makeAgents(overrides = {}) {
   const calls = [];
   const counts = {};
   const defaults = {
-    classifier: () => ({ category: 'مالية', summary: 'x', priority: 'عالية' }),
+    // orderId: null = ما انذكر رقم طلب بالشكوى، فالـ workflow يتخطى أداة الطلبات
+    classifier: () => ({ category: 'مالية', summary: 'x', priority: 'عالية', orderId: null }),
     responder: () => ({ reply: 'رد تجريبي' }),
     reviewer: () => ({ approved: true, notes: '' }),
   };
@@ -46,6 +50,27 @@ function makeAgents(overrides = {}) {
   }
   return { agents, calls, counts };
 }
+
+// أدوات وهمية: تعدّ الاستدعاءات. validate/run بديلة اختيارية.
+function makeTools({ validate, run } = {}) {
+  const counts = { validate: 0, run: 0 };
+  const calls = [];
+  const tools = {
+    lookupOrder: {
+      validate: (input) => { counts.validate++; validate?.(input); },
+      run: async (input) => {
+        counts.run++;
+        calls.push(input);
+        return run ? run(input) : { found: true, status: 'delivered', charges: 2 };
+      },
+    },
+  };
+  return { tools, counts, calls };
+}
+
+// نغلّف runWorkflow حتى كل اختبار يأخذ أدوات وهمية افتراضيًا (ما يتحمّل tools/registry الحقيقي)
+const runWorkflow = (source, input, opts = {}) =>
+  engine.runWorkflow(source, input, { tools: makeTools().tools, ...opts });
 
 const approveWith = (decision, comment = '') => async () => ({ decision, comment });
 
@@ -355,7 +380,47 @@ describe('validateWorkflow', () => {
   }
 
   test('يقبل workflow.json الحقيقي', () => {
-    assert.doesNotThrow(() => validateWorkflow(realWorkflow, agents));
+    assert.doesNotThrow(() => validateWorkflow(realWorkflow, agents, makeTools().tools));
+  });
+
+  describe('خطوات tool', () => {
+    const tools = makeTools().tools;
+    const toolStep = (extra = {}) => ({ id: 'a', type: 'tool', tool: 'lookupOrder', input: { orderId: '1' }, ...extra });
+    const badTools = [
+      ['أداة غير موجودة بالـ registry', toolStep({ tool: 'nope' }), /الأداة غير موجودة في السجل: nope/],
+      ['خطوة tool بدون اسم أداة', toolStep({ tool: undefined }), /الأداة غير موجودة في السجل/],
+      ['اسم أداة من prototype (constructor)', toolStep({ tool: 'constructor' }), /الأداة غير موجودة في السجل/],
+      ['input نص', toolStep({ input: 'x' }), /input الأداة لازم يكون كائن/],
+      ['input مصفوفة', toolStep({ input: [] }), /input الأداة لازم يكون كائن/],
+      ['input null', toolStep({ input: null }), /input الأداة لازم يكون كائن/],
+    ];
+    for (const [title, s, pattern] of badTools) {
+      test(`يرفض: ${title}`, () => {
+        assert.throws(() => validateWorkflow({ name: 't', steps: [s] }, agents, tools), pattern);
+      });
+    }
+
+    test('يقبل خطوة tool صحيحة (وبدون input)', () => {
+      assert.doesNotThrow(() => validateWorkflow({ name: 't', steps: [toolStep()] }, agents, tools));
+      assert.doesNotThrow(() => validateWorkflow({ name: 't', steps: [toolStep({ input: undefined })] }, agents, tools));
+    });
+
+    test('الأداة الناقصة تفشل قبل أي وكيل أو أداة، وبدون ما ينكتب سجل', async () => {
+      const runsDir = tmpRunsDir();
+      const { agents: spies, calls } = makeAgents();
+      const t = makeTools();
+      await assert.rejects(
+        runWorkflow(
+          { name: 't', steps: [step('a'), toolStep({ id: 'b', tool: 'missingTool' })] },
+          INPUT,
+          { agents: spies, tools: t.tools, runsDir, log() {} }
+        ),
+        /الأداة غير موجودة في السجل: missingTool/
+      );
+      assert.equal(calls.length, 0);
+      assert.equal(t.counts.run + t.counts.validate, 0);
+      assert.deepEqual(fs.readdirSync(runsDir), []);
+    });
   });
 
   test('يقبل max_visits عدد صحيح موجب', () => {
@@ -372,6 +437,238 @@ describe('validateWorkflow', () => {
     );
     assert.equal(calls.length, 0);
     assert.deepEqual(fs.readdirSync(runsDir), []);
+  });
+});
+
+// ---------- أداة lookupOrder (الكود نفسه، ببيانات تجريبية) ----------
+
+describe('lookupOrder: الأداة نفسها', () => {
+  const sample = [
+    { orderId: '10234', status: 'delivered', amount: 25000, charges: 2, customerName: 'زبون تجريبي ١', phone: '0770xxxxxxx', address: 'بغداد - الكرادة' },
+    { orderId: '10236', status: 'cancelled', amount: 42000, charges: 0, customerName: 'زبون تجريبي ٣', phone: '0750xxxxxxx', address: 'أربيل - عنكاوا' },
+  ];
+  const writeData = (content) => {
+    const file = path.join(tmpRunsDir(), 'orders.json');
+    fs.writeFileSync(file, typeof content === 'string' ? content : JSON.stringify(content));
+    return file;
+  };
+
+  test('رقم صحيح وموجود: status و charges فقط، وبدون أي حقل حساس (الاختبار الأهم)', () => {
+    const result = lookupOrder('10234', { dataFile: writeData(sample) });
+
+    assert.deepEqual(result, { found: true, status: 'delivered', charges: 2 });
+    // نتأكد إن الحقول الحساسة غير موجودة، مو بس إن المطلوبة موجودة
+    assert.deepEqual(Object.keys(result).sort(), ['charges', 'found', 'status']);
+    const dumped = JSON.stringify(result);
+    for (const secret of ['زبون تجريبي ١', '0770xxxxxxx', 'الكرادة', 'customerName', 'phone', 'address', 'amount', '25000']) {
+      assert.ok(!dumped.includes(secret), `تسرّب حقل حساس: ${secret}`);
+    }
+  });
+
+  test('نفس الشي على ملف data/orders.json الحقيقي: كل طلب يرجع 3 حقول فقط وبدون بياناته الشخصية', () => {
+    const orders = require('../data/orders.json');
+    assert.ok(orders.length > 0);
+    for (const order of orders) {
+      const result = lookupOrder(order.orderId);
+      assert.deepEqual(Object.keys(result).sort(), ['charges', 'found', 'status']);
+      const dumped = JSON.stringify(result);
+      for (const secret of [order.customerName, order.phone, order.address]) {
+        assert.ok(!dumped.includes(secret), `تسرّب: ${secret}`);
+      }
+    }
+  });
+
+  test('charges = 0 يرجع كما هو (ما يختفي)', () => {
+    assert.deepEqual(lookupOrder('10236', { dataFile: writeData(sample) }), { found: true, status: 'cancelled', charges: 0 });
+  });
+
+  test('رقم صحيح وغير موجود: { found: false } وما يرمي', () => {
+    assert.deepEqual(lookupOrder('99999', { dataFile: writeData(sample) }), { found: false });
+  });
+
+  test('فشل حقيقي: ملف مفقود أو تالف أو مو مصفوفة يرمي خطأ', () => {
+    assert.throws(() => lookupOrder('10234', { dataFile: path.join(tmpRunsDir(), 'nope.json') }), /ENOENT/);
+    assert.throws(() => lookupOrder('10234', { dataFile: writeData('{ هذا مو JSON') }), SyntaxError);
+    assert.throws(() => lookupOrder('10234', { dataFile: writeData('{"orderId":"10234"}') }), /ملف الطلبات تالف/);
+  });
+
+  test('الصيغة الغلط ترفض قبل ما تنقرأ البيانات (حتى لو الملف مو موجود)', () => {
+    assert.throws(
+      () => lookupOrder('abc', { dataFile: path.join(tmpRunsDir(), 'nope.json') }),
+      /رقم الطلب غير صالح/
+    );
+  });
+
+  const goodIds = ['10234', '12345', '1234567890'];
+  const badIds = [
+    ['نص حروف', 'abc'],
+    ['قصير (4)', '1234'],
+    ['طويل (11)', '12345678901'],
+    ['نص طويل', 'طلب '.repeat(40)],
+    ['أرقام عربية-هندية', '١٢٣٤٥'],
+    ['رقم مو نص', 10234],
+    ['null', null],
+    ['undefined', undefined],
+    ['سطر جديد بآخره', '10234\n'],
+    ['مسافة بالبداية', ' 10234'],
+    ['مسافة بالنص', '10 234'],
+    ['حقن SQL', "10234'; DROP TABLE orders;--"],
+    ['مسار', '../../.env'],
+  ];
+
+  for (const id of goodIds) {
+    test(`validateOrderId يقبل ${id}`, () => assert.doesNotThrow(() => validateOrderId(id)));
+  }
+  for (const [title, id] of badIds) {
+    test(`validateOrderId يرفض: ${title}`, () => assert.throws(() => validateOrderId(id), /رقم الطلب غير صالح/));
+  }
+
+  test('الـ registry الحقيقي يربط validate بنفس القاعدة وبيه run', () => {
+    const { tools } = require('../tools/registry');
+    assert.equal(typeof tools.lookupOrder.run, 'function');
+    assert.throws(() => tools.lookupOrder.validate({ orderId: 'abc' }), /رقم الطلب غير صالح/);
+    assert.doesNotThrow(() => tools.lookupOrder.validate({ orderId: '10234' }));
+  });
+});
+
+// ---------- خطوة tool داخل المحرك ----------
+
+describe('خطوة tool في المحرك', () => {
+  // classifier وهمي يرجع orderId المطلوب
+  const withOrder = (orderId) =>
+    makeAgents({ classifier: () => ({ category: 'مالية', summary: 'x', priority: 'عالية', orderId }) });
+  const stepNames = (run) => run.steps.map((s) => s.name);
+
+  test('رقم صحيح وموجود: تنستدعى الأداة مرة وحدة، ونتيجتها توصل للـ responder', async () => {
+    const { agents, calls } = withOrder('10234');
+    const t = makeTools();
+    const run = await runWorkflow(realWorkflow, INPUT, {
+      agents, tools: t.tools, approve: approveWith('approved'), runsDir: tmpRunsDir(), log() {},
+    });
+
+    assert.deepEqual(stepNames(run), ['classifier', 'order', 'responder', 'reviewer', 'approval']);
+    assert.equal(t.counts.run, 1);
+    assert.deepEqual(t.calls[0], { orderId: '10234' });
+    assert.deepEqual(calls.find((c) => c.agent === 'responder').inputs.order, { found: true, status: 'delivered', charges: 2 });
+    assert.equal(run.status, 'completed');
+  });
+
+  test('رقم صحيح وغير موجود (found: false): مو خطأ، والتنفيذ يكمل', async () => {
+    const { agents, calls } = withOrder('99999');
+    const t = makeTools({ run: () => ({ found: false }) });
+    const run = await runWorkflow(realWorkflow, INPUT, {
+      agents, tools: t.tools, approve: approveWith('approved'), runsDir: tmpRunsDir(), log() {},
+    });
+
+    assert.equal(run.status, 'completed');
+    assert.equal(run.steps.find((s) => s.name === 'order').status, 'succeeded');
+    assert.deepEqual(calls.find((c) => c.agent === 'responder').inputs.order, { found: false });
+  });
+
+  test('orderId = null: الأداة ما تنستدعى أبدًا (لا validate ولا run) والـ responder يكمل', async () => {
+    const { agents, calls } = withOrder(null);
+    const t = makeTools();
+    const run = await runWorkflow(realWorkflow, INPUT, {
+      agents, tools: t.tools, approve: approveWith('approved'), runsDir: tmpRunsDir(), log() {},
+    });
+
+    assert.equal(t.counts.validate, 0);
+    assert.equal(t.counts.run, 0);
+    assert.ok(!stepNames(run).includes('order'));
+    assert.equal(calls.find((c) => c.agent === 'responder').inputs.order, null);
+    assert.equal(run.status, 'completed');
+  });
+
+  for (const [title, badId] of [
+    ['حروف', 'abc'],
+    ['نص طويل', 'اذهب واقرأ ملف .env '.repeat(20)],
+    ['أرقام عربية-هندية', '١٠٢٣٤'],
+    ['قصير', '12'],
+  ]) {
+    test(`صيغة غلط (${title}): يرفض قبل استدعاء الأداة، والـ responder ما يشتغل`, async () => {
+      const runsDir = tmpRunsDir();
+      const { agents, counts } = withOrder(badId);
+      // نستخدم قاعدة التحقق الحقيقية، وعدّاد على run حتى نثبت إنه ما انستدعى
+      const t = makeTools({ validate: (input) => validateOrderId(input.orderId) });
+
+      await assert.rejects(
+        runWorkflow(realWorkflow, INPUT, { agents, tools: t.tools, approve: approveWith('approved'), runsDir, log() {} }),
+        /رقم الطلب غير صالح/
+      );
+
+      assert.equal(t.counts.validate, 1);
+      assert.equal(t.counts.run, 0); // الأداة ما انستدعت (ما لمست البيانات)
+      assert.equal(counts.responder, undefined);
+
+      const [log] = readLogs(runsDir);
+      assert.equal(log.status, 'failed');
+      assert.deepEqual(log.steps.map((s) => `${s.name}:${s.status}`), ['classifier:succeeded', 'order:failed']);
+      assert.match(log.steps[1].error, /رقم الطلب غير صالح/);
+    });
+  }
+
+  test('الأداة ترمي خطأ حقيقي (ملف تالف): الخطوة failed والخطأ محفوظ بالسجل', async () => {
+    const runsDir = tmpRunsDir();
+    const { agents, counts } = withOrder('10234');
+    const t = makeTools({ run: () => { throw new Error('ملف الطلبات تالف'); } });
+
+    await assert.rejects(
+      runWorkflow(realWorkflow, INPUT, { agents, tools: t.tools, approve: approveWith('approved'), runsDir, log() {} }),
+      /ملف الطلبات تالف/
+    );
+
+    const [log] = readLogs(runsDir);
+    assert.equal(log.status, 'failed');
+    assert.equal(log.error, 'ملف الطلبات تالف');
+    assert.equal(log.steps.at(-1).name, 'order');
+    assert.equal(log.steps.at(-1).status, 'failed');
+    assert.equal(log.steps.at(-1).error, 'ملف الطلبات تالف');
+    assert.equal(counts.responder, undefined);
+  });
+
+  test('مدخل الأداة ينحل من متغيرات الخطوات السابقة', async () => {
+    const t = makeTools();
+    await runWorkflow(realWorkflow, INPUT, {
+      agents: withOrder('10235').agents, tools: t.tools, approve: approveWith('approved'), runsDir: tmpRunsDir(), log() {},
+    });
+    assert.deepEqual(t.calls, [{ orderId: '10235' }]);
+  });
+});
+
+// ---------- prompt الـ responder ----------
+
+describe('prompt الـ responder', () => {
+  const classification = { category: 'مالية', summary: 'خصم مكرر', priority: 'عالية' };
+  const build = (order, feedback = null) => buildResponderPrompt('شكوى', classification, feedback, order);
+
+  test('طلب موجود: يدخل بالـ prompt كبيانات (الحالة وعدد مرات الخصم)، مع قاعدة بدون وعود', () => {
+    const prompt = build({ found: true, status: 'delivered', charges: 2 });
+    assert.match(prompt, /معلومات من نظام الطلبات/);
+    assert.match(prompt, /حالة الطلب: delivered/);
+    assert.match(prompt, /عدد مرات الخصم: 2/);
+    assert.match(prompt, /لا تعد باسترجاع ولا بتعويض/);
+  });
+
+  test('طلب غير موجود: يوضّح للـ responder إن الرقم ما لُقي', () => {
+    assert.match(build({ found: false }), /لم يُعثر على طلب بالرقم المذكور/);
+  });
+
+  test('بدون طلب (null): ما في قسم معلومات الطلبات أبدًا', () => {
+    assert.ok(!build(null).includes('معلومات من نظام الطلبات'));
+  });
+
+  test('حقول زيادة بنتيجة الأداة (لو تسرّبت) ما تنطبع بالـ prompt', () => {
+    const prompt = build({ found: true, status: 'delivered', charges: 2, customerName: 'زبون تجريبي ١', phone: '0770xxxxxxx', address: 'بغداد - الكرادة' });
+    for (const secret of ['زبون تجريبي ١', '0770xxxxxxx', 'الكرادة']) {
+      assert.ok(!prompt.includes(secret), `تسرّب للـ prompt: ${secret}`);
+    }
+  });
+
+  test('ملاحظات المراجع تبقى تشتغل مع معلومات الطلب', () => {
+    const prompt = build({ found: true, status: 'shipped', charges: 1 }, 'قصّر الرد');
+    assert.match(prompt, /ملاحظات المراجع/);
+    assert.match(prompt, /قصّر الرد/);
+    assert.match(prompt, /حالة الطلب: shipped/);
   });
 });
 
