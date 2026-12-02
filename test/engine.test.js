@@ -279,6 +279,21 @@ describe('الموافقة البشرية', () => {
     assert.ok(!Number.isNaN(Date.parse(step.output.decidedAt)));
   });
 
+  test('decidedBy: ينحفظ بالسجل إذا رجّعته دالة الموافقة، و null إذا ما رجّعته', async () => {
+    const runsDir = tmpRunsDir();
+    const run = await runWorkflow(realWorkflow, INPUT, {
+      agents: makeAgents().agents, runsDir, log() {},
+      approve: async () => ({ decision: 'rejected', comment: 'لا', decidedBy: 'safa' }),
+    });
+    assert.equal(run.steps.at(-1).output.decidedBy, 'safa');
+    assert.equal(readLogs(runsDir)[0].steps.at(-1).output.decidedBy, 'safa');
+
+    const without = await runWorkflow(realWorkflow, INPUT, {
+      agents: makeAgents().agents, approve: approveWith('approved'), runsDir: tmpRunsDir(), log() {},
+    });
+    assert.equal(without.steps.at(-1).output.decidedBy, null);
+  });
+
   test('دالة approve تستلم نص رد الـ responder', async () => {
     let received;
     await runWorkflow(realWorkflow, INPUT, {
