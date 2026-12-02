@@ -323,13 +323,21 @@ describe('الموافقة البشرية', () => {
     assert.equal(readLogs(runsDir)[0].status, 'completed');
   });
 
-  test('بدون دالة approve: يفشل قبل تشغيل أي وكيل', async () => {
-    const { agents, calls } = makeAgents();
-    await assert.rejects(
-      runWorkflow(realWorkflow, INPUT, { agents, runsDir: tmpRunsDir(), log() {} }),
-      /approve/
-    );
-    assert.equal(calls.length, 0);
+  // تغيّر عن قصد: كان يفشل بدون approve، وصار يتوقف بحالة waiting_approval ويكمل بـ resumeRun
+  // (اختبارات الاستئناف الكاملة بـ test/resume.test.js)
+  test('بدون دالة approve: يتوقف عند الموافقة بحالة waiting_approval بدل ما يفشل', async () => {
+    const runsDir = tmpRunsDir();
+    const { agents, counts } = makeAgents();
+    const run = await runWorkflow(realWorkflow, INPUT, { agents, runsDir, log() {} });
+
+    assert.equal(run.status, 'waiting_approval');
+    assert.equal(run.finishedAt, null);
+    assert.deepEqual([counts.classifier, counts.responder, counts.reviewer], [1, 1, 1]);
+    const [log] = readLogs(runsDir);
+    assert.equal(log.status, 'waiting_approval');
+    assert.equal(log.state.currentStepId, 'approval');
+    assert.equal(log.steps.at(-1).name, 'approval');
+    assert.equal(log.steps.at(-1).status, 'running');
   });
 
   test('قرار غير صالح من approve: الحالة failed', async () => {
