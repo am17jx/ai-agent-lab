@@ -1,0 +1,20 @@
+{
+  "name": "complaint-workflow",
+  "steps": [
+    {
+      "id": "classifier",
+      "agent": "classifier",
+      "inputs": {
+        "complaint": "{{input.complaint}}"
+      }
+    },
+    {
+      "id": "responder",
+      "agent": "responder",
+      "inputs": {
+        "complaint": "{{input.complaint}}",
+        "classification": "{{steps.classifier}}"
+      }
+    }
+  ]
+}
