@@ -1,7 +1,11 @@
 const { askClaude } = require('../lib/askClaude');
 const { parseJson } = require('../lib/parseJson');
 
-async function responderAgent(complaint, classification) {
+async function responderAgent(complaint, classification, feedback = null) {
+  const feedbackSection = feedback
+    ? `\nملاحظات المراجع على محاولتك السابقة (صحّح الرد بناءً عليها):\n- ${feedback}\n`
+    : '';
+
   const prompt = `
 أنت Agent مختص بكتابة ردود خدمة الزبائن.
 اكتب ردًا مهذبًا وقصيرًا (٣ جمل كحد أقصى) على الشكوى التالية.
@@ -13,7 +17,7 @@ async function responderAgent(complaint, classification) {
 - نوع الشكوى: ${classification.category}
 - الملخص: ${classification.summary}
 - الأولوية: ${classification.priority}
-
+${feedbackSection}
 إذا الأولوية "عالية"، وضّح للزبون إن الموضوع رح يُعالج بسرعة.
 ارجع JSON فقط بدون أي نص إضافي وبدون علامات \`\`\`:
 {

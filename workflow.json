@@ -1,19 +1,37 @@
 {
   "name": "complaint-workflow",
+  "max_steps": 6,
+  "output": "{{steps.responder}}",
   "steps": [
     {
       "id": "classifier",
       "agent": "classifier",
       "inputs": {
         "complaint": "{{input.complaint}}"
-      }
+      },
+      "next": "responder"
     },
     {
       "id": "responder",
       "agent": "responder",
       "inputs": {
         "complaint": "{{input.complaint}}",
-        "classification": "{{steps.classifier}}"
+        "classification": "{{steps.classifier}}",
+        "feedback": "{{steps.reviewer.notes?}}"
+      },
+      "next": "reviewer"
+    },
+    {
+      "id": "reviewer",
+      "agent": "reviewer",
+      "inputs": {
+        "complaint": "{{input.complaint}}",
+        "reply": "{{steps.responder.reply}}"
+      },
+      "next": {
+        "if": { "field": "steps.reviewer.approved", "equals": true },
+        "then": null,
+        "else": "responder"
       }
     }
   ]
