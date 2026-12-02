@@ -19,7 +19,7 @@
       "id": "order",
       "type": "tool",
       "tool": "lookupOrder",
-      "input": {
+      "inputs": {
         "orderId": "{{steps.classifier.orderId}}",
         "complaint": "{{input.complaint}}"
       },
@@ -53,7 +53,9 @@
     {
       "id": "approval",
       "type": "human_approval",
-      "input": "{{steps.responder.reply}}"
+      "inputs": {
+        "reply": "{{steps.responder.reply}}"
+      }
     }
   ]
 }

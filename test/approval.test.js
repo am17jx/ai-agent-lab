@@ -11,7 +11,7 @@ const APPROVAL = path.join(__dirname, '..', 'lib', 'approval.js');
 function runApproval(stdinText) {
   const script = `
     const { requestApproval } = require(${JSON.stringify(APPROVAL)});
-    requestApproval('رد تجريبي').then((r) => console.log('RESULT:' + JSON.stringify(r)));
+    requestApproval({ reply: 'رد تجريبي للموافقة' }).then((r) => console.log('RESULT:' + JSON.stringify(r)));
   `;
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, ['-e', script]);
@@ -42,6 +42,12 @@ describe('requestApproval (الترمينال)', () => {
   test('n + سبب: rejected والسبب واسم المستخدم محفوظين', async () => {
     const { result } = await runApproval('n\nالرد عام وما يذكر رقم الطلب\n');
     assert.deepEqual(result, { decision: 'rejected', comment: 'الرد عام وما يذكر رقم الطلب', decidedBy: expectedUser });
+  });
+
+  test('يعرض inputs بشكل مقروء (اسم الحقل والنص)، مو JSON خام', async () => {
+    const { out } = await runApproval('y\n');
+    assert.match(out, /reply:\nرد تجريبي للموافقة/);
+    assert.ok(!out.includes('{"reply"'));
   });
 
   test('مدخل غلط يعيد السؤال', async () => {

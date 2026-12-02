@@ -59,7 +59,7 @@ function prepareOrderLookup({ orderId, complaint } = {}) {
   if (!isValidOrderId(id)) {
     return { skip: true, output: { found: false, reason: 'invalid_id' } };
   }
-  return { input: { orderId: id } };
+  return { inputs: { orderId: id } };
 }
 
 // يرجع الحد الأدنى اللي يحتاجه الرد فقط (data minimization):

@@ -126,17 +126,21 @@ flowchart TD
 
 ### أنواع الخطوات
 
+كل الأنواع تستلم مدخلاتها بنفس الحقل: **`inputs`**، وهو كائن تُعوَّض متغيراته قبل التشغيل.
+
 | النوع | الحقول | ماذا يفعل |
 |---|---|---|
 | `agent` (الافتراضي) | `agent`، `inputs` | يستدعي وكيلًا من `agents/registry.js`. |
-| `tool` | `tool`، `input` | يستدعي أداة من `tools/registry.js` (التفاصيل تحت). |
-| `human_approval` | `input` | يحفظ السجل بحالة `waiting_approval`، ثم يستدعي دالة `approve`. مخرجه `{ decision, comment, decidedBy, decidedAt }`. |
+| `tool` | `tool`، `inputs` | يستدعي أداة من `tools/registry.js` (التفاصيل تحت). |
+| `human_approval` | `inputs` (مطلوب، وليس فارغًا) | يحفظ السجل بحالة `waiting_approval`، ثم يستدعي `approve(inputs)`. مخرجه `{ decision, comment, decidedBy, decidedAt }`. |
 
-**عقد الأداة `{ prepare, run }`:** المحرك يستدعي `prepare(input)` قبل `run`، ولها ثلاث نتائج:
+> الاسم القديم `input` (مفرد) لم يعد مقبولًا. `validateWorkflow` يرفضه برسالة توجّه إلى `inputs`، بدل أن يُتجاهل بصمت.
+
+**عقد الأداة `{ prepare, run }`:** المحرك يستدعي `prepare(inputs)` قبل `run`، ولها ثلاث نتائج:
 
 | ما ترجعه `prepare` | ما يحدث |
 |---|---|
-| `{ input }` | يستدعي المحرك `run` بالمدخل بعد تنظيفه. |
+| `{ inputs }` | يستدعي المحرك `run(inputs)` بالمدخلات بعد تنظيفها. |
 | `{ skip: true, output }` | رفض متوقع: `run` **لا تُستدعى**، و`output` يصير مخرج الخطوة، والتنفيذ يكمل. |
 | ترمي خطأ | إعداد غلط، فالخطوة تصير `failed`. |
 
@@ -165,7 +169,7 @@ flowchart TD
 ```
 
 - **المتغيرات:**
-  - `{{input.x}}`: من مدخل التنفيذ.
+  - `{{input.x}}`: من مدخل التنفيذ كله (الذي يمرره `index.js`). هذا مختلف عن `inputs` الخاصة بكل خطوة.
   - `{{steps.<id>.<field>}}`: من مخرج خطوة سابقة.
   - المتغير المفقود يرمي خطأ، إلا إذا انتهى بـ `?`.
 - **`next`:** إما اسم خطوة، أو شرط على الشكل `{ "if": { "field": "...", "equals": ... }, "then": "...", "else": "..." }`. والقيمة `null` أو غياب `next` يعني نهاية التنفيذ.

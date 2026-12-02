@@ -58,11 +58,11 @@ function makeTools({ prepare = prepareOrderLookup, run } = {}) {
   const calls = [];
   const tools = {
     lookupOrder: {
-      prepare: (input) => { counts.prepare++; return prepare(input); },
-      run: async (input) => {
+      prepare: (inputs) => { counts.prepare++; return prepare(inputs); },
+      run: async (inputs) => {
         counts.run++;
-        calls.push(input);
-        return run ? run(input) : { found: true, status: 'delivered', charges: 2 };
+        calls.push(inputs);
+        return run ? run(inputs) : { found: true, status: 'delivered', charges: 2 };
       },
     },
   };
@@ -294,13 +294,14 @@ describe('الموافقة البشرية', () => {
     assert.equal(without.steps.at(-1).output.decidedBy, null);
   });
 
-  test('دالة approve تستلم نص رد الـ responder', async () => {
+  // تغيّر عن قصد: approve صارت تستلم inputs الخطوة (كائن) بدل نص، بعد توحيد input → inputs
+  test('دالة approve تستلم inputs الخطوة (كائن فيه رد الـ responder)', async () => {
     let received;
     await runWorkflow(realWorkflow, INPUT, {
       agents: makeAgents().agents, runsDir: tmpRunsDir(), log() {},
-      approve: async (input) => { received = input; return { decision: 'approved' }; },
+      approve: async (inputs) => { received = inputs; return { decision: 'approved' }; },
     });
-    assert.equal(received, 'رد تجريبي');
+    assert.deepEqual(received, { reply: 'رد تجريبي' });
   });
 
   test('السجل ينحفظ بحالة waiting_approval قبل ما نسأل', async () => {
@@ -386,7 +387,13 @@ describe('validateWorkflow', () => {
     ['max_visits كسري 2.5', { name: 't', steps: [step('a', { max_visits: 2.5 })] }, /max_visits لازم يكون رقم صحيح/],
     ['max_visits null', { name: 't', steps: [step('a', { max_visits: null })] }, /max_visits لازم يكون رقم صحيح/],
     ['type غلط', { name: 't', steps: [step('a', { type: 'foo' })] }, /type غير معروف/],
-    ['human_approval بدون input', { name: 't', steps: [{ id: 'a', type: 'human_approval' }] }, /human_approval لازم يكون بيها input/],
+    ['human_approval بدون inputs', { name: 't', steps: [{ id: 'a', type: 'human_approval' }] }, /human_approval لازم يكون بيها inputs/],
+    ['human_approval بـ inputs فاضي', { name: 't', steps: [{ id: 'a', type: 'human_approval', inputs: {} }] }, /human_approval لازم يكون بيها inputs/],
+    // الاسم القديم input مرفوض برسالة توجّه للاسم الجديد، بكل الأنواع
+    ['الحقل القديم input (human_approval)', { name: 't', steps: [{ id: 'a', type: 'human_approval', input: '{{steps.x.reply}}' }] }, /الحقل input تغيّر اسمه إلى inputs/],
+    ['الحقل القديم input (tool)', { name: 't', steps: [{ id: 'a', type: 'tool', tool: 'lookupOrder', input: {} }] }, /الحقل input تغيّر اسمه إلى inputs/],
+    ['الحقل القديم input (agent)', { name: 't', steps: [step('a', { input: {} })] }, /الحقل input تغيّر اسمه إلى inputs/],
+    ['inputs نص (agent)', { name: 't', steps: [step('a', { inputs: 'x' })] }, /inputs لازم يكون كائن/],
   ];
 
   for (const [title, def, pattern] of badDefinitions) {
@@ -401,14 +408,14 @@ describe('validateWorkflow', () => {
 
   describe('خطوات tool', () => {
     const tools = makeTools().tools;
-    const toolStep = (extra = {}) => ({ id: 'a', type: 'tool', tool: 'lookupOrder', input: { orderId: '1' }, ...extra });
+    const toolStep = (extra = {}) => ({ id: 'a', type: 'tool', tool: 'lookupOrder', inputs: { orderId: '1' }, ...extra });
     const badTools = [
       ['أداة غير موجودة بالـ registry', toolStep({ tool: 'nope' }), /الأداة غير موجودة في السجل: nope/],
       ['خطوة tool بدون اسم أداة', toolStep({ tool: undefined }), /الأداة غير موجودة في السجل/],
       ['اسم أداة من prototype (constructor)', toolStep({ tool: 'constructor' }), /الأداة غير موجودة في السجل/],
-      ['input نص', toolStep({ input: 'x' }), /input الأداة لازم يكون كائن/],
-      ['input مصفوفة', toolStep({ input: [] }), /input الأداة لازم يكون كائن/],
-      ['input null', toolStep({ input: null }), /input الأداة لازم يكون كائن/],
+      ['inputs نص', toolStep({ inputs: 'x' }), /inputs لازم يكون كائن/],
+      ['inputs مصفوفة', toolStep({ inputs: [] }), /inputs لازم يكون كائن/],
+      ['inputs null', toolStep({ inputs: null }), /inputs لازم يكون كائن/],
     ];
     for (const [title, s, pattern] of badTools) {
       test(`يرفض: ${title}`, () => {
@@ -424,9 +431,9 @@ describe('validateWorkflow', () => {
       );
     });
 
-    test('يقبل خطوة tool صحيحة (وبدون input)', () => {
+    test('يقبل خطوة tool صحيحة (وبدون inputs)', () => {
       assert.doesNotThrow(() => validateWorkflow({ name: 't', steps: [toolStep()] }, agents, tools));
-      assert.doesNotThrow(() => validateWorkflow({ name: 't', steps: [toolStep({ input: undefined })] }, agents, tools));
+      assert.doesNotThrow(() => validateWorkflow({ name: 't', steps: [toolStep({ inputs: undefined })] }, agents, tools));
     });
 
     test('الأداة الناقصة تفشل قبل أي وكيل أو أداة، وبدون ما ينكتب سجل', async () => {
@@ -566,7 +573,7 @@ describe('prepareOrderLookup: تنظيف رقم الطلب قبل البحث (ب
     assert.equal(toAsciiDigits('بدون أرقام'), 'بدون أرقام');
   });
 
-  const proceed = (orderId) => ({ input: { orderId } });
+  const proceed = (orderId) => ({ inputs: { orderId } });
   const skip = (reason) => ({ skip: true, output: { found: false, reason } });
 
   const cases = [
@@ -723,7 +730,7 @@ describe('خطوة tool في المحرك', () => {
   test('prepare يرمي (إعداد غلط: الخطوة ما تمرر complaint): failed، و run ما ينستدعى', async () => {
     const runsDir = tmpRunsDir();
     const t = makeTools();
-    const def = { name: 't', steps: [{ id: 'order', type: 'tool', tool: 'lookupOrder', input: { orderId: '10234' } }] };
+    const def = { name: 't', steps: [{ id: 'order', type: 'tool', tool: 'lookupOrder', inputs: { orderId: '10234' } }] };
 
     await assert.rejects(runWorkflow(def, INPUT, opts(makeAgents().agents, t, { runsDir })), /يحتاج complaint/);
 
