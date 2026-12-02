@@ -1,6 +1,6 @@
 {
   "name": "complaint-workflow",
-  "max_steps": 6,
+  "max_steps": 7,
   "output": "{{steps.responder}}",
   "steps": [
     {
