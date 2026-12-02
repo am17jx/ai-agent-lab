@@ -1,6 +1,6 @@
 {
   "name": "complaint-workflow",
-  "max_steps": 7,
+  "max_steps": 8,
   "output": "{{steps.responder}}",
   "steps": [
     {
@@ -30,9 +30,14 @@
       },
       "next": {
         "if": { "field": "steps.reviewer.approved", "equals": true },
-        "then": null,
+        "then": "approval",
         "else": "responder"
       }
+    },
+    {
+      "id": "approval",
+      "type": "human_approval",
+      "input": "{{steps.responder.reply}}"
     }
   ]
 }
