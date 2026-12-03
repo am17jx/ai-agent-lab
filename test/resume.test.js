@@ -27,7 +27,26 @@ const tmpDir = () => {
 };
 const readRun = (dir, id) => JSON.parse(fs.readFileSync(path.join(dir, `${id}.json`), 'utf8'));
 const quiet = { log() {} };
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ينتظر لحد ما يطبع الـ child نص معيّن. يرجع أول ما يظهر (بدون انتظار ثابت)،
+// ويفشل برسالة واضحة إذا العملية انتهت قبله، أو ما ظهر خلال الحد الأقصى
+function waitForOutput(child, text, limitMs = 5000) {
+  return new Promise((resolve, reject) => {
+    let out = '';
+    const done = (err) => {
+      clearTimeout(timer);
+      child.stdout.off('data', onData);
+      child.off('close', onClose);
+      if (err) reject(err); else resolve(out);
+    };
+    const onData = (d) => { out += d; if (out.includes(text)) done(); };
+    const onClose = (code) => done(new Error(`العملية انتهت (رمز ${code}) قبل ما تطبع: ${text}\n${out}`));
+    const timer = setTimeout(() => done(new Error(`ما انطبع خلال ${limitMs}ms: ${text}\n${out}`)), limitMs);
+    child.stdout.setEncoding('utf8'); // الحرف العربي ما يتقطع بين دفعتين
+    child.stdout.on('data', onData);
+    child.on('close', onClose);
+  });
+}
 
 // workflow صغير: مسودة ← موافقة ← إشعار. فيه خطوة بعد الموافقة حتى نشوف الاستئناف يكمل منها
 const WF = {
@@ -193,21 +212,20 @@ describe('الاستئناف', () => {
     const child = spawn(process.execPath, ['-e', script]); // stdin يبقى مفتوح: الترمينال ينتظر جواب
     const exited = new Promise((resolve) => child.on('close', resolve));
 
-    let runId;
     try {
-      for (let i = 0; i < 100 && !runId; i++) {
-        await sleep(50);
-        const found = runLogger.listRuns(runsDir).runs.find((r) => r.status === 'waiting_approval');
-        runId = found?.id;
-      }
-      assert.ok(runId, 'التنفيذ ما وصل للموافقة');
+      // ننتظر السؤال نفسه، مو حالة السجل: المحرك يحفظ waiting_approval قبل ما يستدعي requestApproval،
+      // ومعالج Ctrl+C ينركّب بعدها. لو بعثنا الإشارة أول ما تبين الحالة بالسجل، ممكن توصل قبل المعالج
+      // فتموت العملية بالإشارة نفسها (كان يصير أحيانًا). السؤال ينطبع بعد تركيب المعالج، فظهوره يضمنه.
+      await waitForOutput(child, 'هل توافق على الرد؟');
       child.kill('SIGINT');
       assert.equal(await exited, 130);
     } finally {
       // إذا فشل الاختبار قبل الـ SIGINT، العملية تبقى تنتظر stdin للأبد وتعلّق مشغّل الاختبارات
       if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
     }
-    assert.equal(readRun(runsDir, runId).status, 'waiting_approval');
+    const waiting = runLogger.listRuns(runsDir).runs.filter((r) => r.status === 'waiting_approval');
+    assert.equal(waiting.length, 1);
+    const runId = waiting[0].id;
 
     const { agents, counts } = makeAgents();
     const run = await resumeRun(runId, decision('approved', { hash: shownHash(runsDir, runId) }), { agents, runsDir, ...quiet });
