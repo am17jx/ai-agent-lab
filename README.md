@@ -6,9 +6,10 @@
 
 1. وكيل (Claude) يصنّف الشكوى ويستخرج رقم الطلب إن وُجد.
 2. أداة (كود عادي) تبحث عن الطلب.
-3. وكيل يكتب الرد.
-4. وكيل يراجع الرد ويرجعه للتعديل إذا خالف القواعد.
-5. إنسان يوافق على الرد أو يرفضه قبل اعتماده.
+3. وكيل (router) يختار أي وكيل يكتب الرد: المالي أو الفني أو العام.
+4. الوكيل المختار يكتب الرد.
+5. وكيل يراجع الرد ويرجعه للتعديل إذا خالف القواعد.
+6. إنسان يوافق على الرد أو يرفضه قبل اعتماده.
 
 كل وكيل **ملف إعدادات JSON** في `agents/config/`، وكلهم يعملون بنفس الكود. إضافة وكيل جديد لا تحتاج كتابة كود (راجع [إضافة Agent](#إضافة-agent)).
 
@@ -79,14 +80,14 @@ node decide.js <runId> reject --hash <البصمة> "سبب الرفض"
 npm test
 ```
 
-- **198 اختبارًا، تأخذ حوالي ثانية.** تستخدم `node:test` المدمج، بدون أي مكتبة.
+- **209 اختبارات، تأخذ حوالي ثانية.** تستخدم `node:test` المدمج، بدون أي مكتبة.
 - **مهلة 10 ثوانٍ لكل اختبار** (`--test-timeout=10000`)، ومعها `--test-force-exit`. جرّبنا: المهلة وحدها تُنهي الاختبار المعلّق فقط إذا لم يترك شيئًا مفتوحًا. أما إذا بقيت عملية فرعية تنتظر stdin أو مؤقّت مفتوح، فيبقى التشغيل معلّقًا. ومع `--test-force-exit` ينتهي التشغيل في الحالات الثلاث بعد 10 ثوانٍ برمز `1`. الاختبار الذي تجاوز المهلة يُعدّ `cancelled` في الملخص، لا `fail`.
 - **الاختبارات لا تتصل بـ Claude أبدًا ولا تكتب في `runs/`.** خمسة ملفات:
 
 | الملف | ماذا يختبر | كيف يتجنب Claude |
 |---|---|---|
 | `test/engine.test.js` | المحرك والأداة | المحرك يستلم من الخارج كل ما يحتاجه (dependency injection)، فتمرر الاختبارات نسخًا وهمية تعدّ الاستدعاءات: الوكلاء والأدوات ودالة الموافقة ومجلد السجلات ودالة الطباعة. والملف يفرّغ الـ `PATH`، ويتأكد أن `lib/askClaude.js` و`agents/registry.js` لم يُحمَّلا. |
-| `test/agents.test.js` | الوكلاء من ملفات الإعدادات: الملفات الحقيقية، وبناء الـ prompt، والتحقق من المخرج، وworkflow كامل | `askClaude` وهمي يُمرَّر إلى `runConfiguredAgent`، والـ `PATH` فارغ. |
+| `test/agents.test.js` | الوكلاء من ملفات الإعدادات: الملفات الحقيقية، وبناء الـ prompt، والتحقق من المخرج، والـ handoff عن طريق الـ router، وworkflow كامل | `askClaude` وهمي يُمرَّر إلى `runConfiguredAgent`، والـ `PATH` فارغ. |
 | `test/askClaude.test.js` | عزل `claude -p`: الخيارات، وstdin، و`--system-prompt`، والمجلد الفارغ، والأخطاء، والمهلة | `claude` وهمي (سكربت Node) هو الوحيد في الـ `PATH`. |
 | `test/approval.test.js` | الموافقة بالترمينال | تشغيل `lib/approval.js` في عملية منفصلة بمدخل عبر pipe. |
 | `test/resume.test.js` | الإيقاف والاستئناف، والكتابة الذرية، و`pending.js` و`decide.js` | وكلاء وهميون. والأوامر تعمل على workflow تكون فيه الموافقة آخر خطوة، فلا يتبقى وكيل حقيقي يعمل بعد القرار. |
@@ -132,9 +133,10 @@ npm test
 ```mermaid
 flowchart TD
     IN([الشكوى]) --> C[classifier<br/>agent]
-    C -->|orderId = null| R
+    C -->|orderId = null| RT
     C -->|orderId موجود| O[order<br/>tool: lookupOrder]
-    O --> R[responder<br/>agent · max_visits 3]
+    O --> RT[router<br/>agent]
+    RT -->|agent = steps.router.agent| R[responder · max_visits 3<br/>billing_responder أو technical_responder أو general_responder<br/>اسم مو ضمن allowed_agents ← general_responder]
     R --> V[reviewer<br/>agent]
     V -->|approved = false + notes| R
     V -->|approved = true| A[approval<br/>human_approval]
@@ -142,7 +144,9 @@ flowchart TD
     A -->|rejected| REJ([rejected])
 ```
 
-بالنص: `classifier → (order إذا ذُكر رقم طلب) → responder ⇄ reviewer → approval`
+بالنص: `classifier → (order إذا ذُكر رقم طلب) → router → responder ⇄ reviewer → approval`
+
+خطوة `responder` تبقى بنفس الاسم مهما كان الوكيل اللي اختاره الـ router، فالـ reviewer والموافقة يقرون `steps.responder.reply`. ولما يرفض الـ reviewer يرجع لنفس الوكيل، لأن `steps.router.agent` ما يتغيّر.
 
 ### المكوّنات
 
@@ -157,7 +161,7 @@ flowchart TD
 | `lib/askClaude.js` | يستدعي `claude -p` بشكل معزول (التفاصيل في [الحمايات](#الحمايات-الموجودة)). يقبل `systemPrompt` اختياريًا. |
 | `lib/configuredAgent.js` | الوكيل العام `runConfiguredAgent(config, inputs, { askClaude })`: يبني الـ prompt من القالب، ويولّد تعليمات صيغة الـ JSON، ويتحقق من المخرج. لا يتصل بـ Claude بنفسه، بل يستلم `askClaude` من الخارج. |
 | `lib/approval.js` | دالة الموافقة البشرية عبر الترمينال. |
-| `agents/config/` | ملف إعدادات لكل وكيل: `classifier.json` و`responder.json` و`reviewer.json`. |
+| `agents/config/` | ملف إعدادات لكل وكيل: `classifier` و`router` و`billing_responder` و`technical_responder` و`general_responder` و`reviewer`. |
 | `agents/registry.js` | يقرأ كل ملفات `agents/config/` ويربط كل واحد بـ `runConfiguredAgent` و`askClaude` الحقيقي. لا يحتاج تعديلًا عند إضافة وكيل. |
 | `tools/` | الأدوات (كود بدون AI): `lookupOrder` و`registry.js`. |
 | `data/orders.json` | بيانات طلبات **وهمية** للتطوير. |
@@ -169,7 +173,7 @@ flowchart TD
 
 | النوع | الحقول | ماذا يفعل |
 |---|---|---|
-| `agent` (الافتراضي) | `agent`، `inputs` | يستدعي الوكيل المعرّف في `agents/config/<agent>.json`. |
+| `agent` (الافتراضي) | `agent`، `inputs`، و`allowed_agents` و`default_agent` إذا كان `agent` متغيرًا | يستدعي الوكيل المعرّف في `agents/config/<agent>.json`. إذا كان `agent` متغيرًا (مثل `{{steps.router.agent}}`) والاسم مو ضمن `allowed_agents`، يشتغل `default_agent` وينحفظ بسجل الخطوة `fallback: { requested, used }`، والتنفيذ يكمل. و`validateWorkflow` يتأكد إن كل `allowed_agents` موجودين و`default_agent` منهم. |
 | `tool` | `tool`، `inputs` | يستدعي أداة من `tools/registry.js` (التفاصيل تحت). |
 | `human_approval` | `inputs` (مطلوب، وليس فارغًا) | يحفظ السجل بحالة `waiting_approval`. إذا مُرِّرت دالة `approve` يستدعيها وينتظر، وإلا **يتوقف التنفيذ** حتى `resumeRun`. مخرجه `{ decision, comment, decidedBy, decidedAt }`، ويُضاف إليه `replyHash` عند القرار عبر `resumeRun`. |
 

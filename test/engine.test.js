@@ -37,7 +37,10 @@ function makeAgents(overrides = {}) {
   const defaults = {
     // orderId: null = ما انذكر رقم طلب بالشكوى، فالـ workflow يتخطى أداة الطلبات
     classifier: () => ({ category: 'مالية', summary: 'x', priority: 'عالية', orderId: null }),
-    responder: () => ({ reply: 'رد تجريبي' }),
+    router: () => ({ agent: 'general_responder', reason: '' }),
+    billing_responder: () => ({ reply: 'رد تجريبي' }),
+    technical_responder: () => ({ reply: 'رد تجريبي' }),
+    general_responder: () => ({ reply: 'رد تجريبي' }),
     reviewer: () => ({ approved: true, notes: '' }),
   };
   const agents = {};
@@ -178,12 +181,12 @@ describe('الحلقة وحدود التكرار (max_visits / max_steps)', () =
 
     assert.deepEqual(
       run.steps.map((s) => s.name),
-      ['classifier', 'responder', 'reviewer', 'responder', 'reviewer', 'approval']
+      ['classifier', 'router', 'responder', 'reviewer', 'responder', 'reviewer', 'approval']
     );
     assert.equal(run.status, 'completed');
 
     // ملاحظات المراجع توصل للـ responder بالمحاولة الثانية فقط
-    const responders = calls.filter((c) => c.agent === 'responder');
+    const responders = calls.filter((c) => c.agent === 'general_responder');
     assert.equal(responders[0].inputs.feedback, null);
     assert.equal(responders[1].inputs.feedback, 'قصّر الرد');
   });
@@ -204,9 +207,9 @@ describe('الحلقة وحدود التكرار (max_visits / max_steps)', () =
     );
 
     // نعدّ الاستدعاءات الفعلية: رسالة الخطأ لوحدها ما تثبت إن الهدر انحل
-    assert.equal(counts.responder, 3);
+    assert.equal(counts.general_responder, 3);
     assert.equal(counts.reviewer, 3);
-    assert.equal(calls.filter((c) => c.agent === 'responder').length, 3); // ما في responder رابع
+    assert.equal(calls.filter((c) => c.agent === 'general_responder').length, 3); // ما في responder رابع
     assert.equal(approveCalled, false);
 
     const [log] = readLogs(runsDir);
@@ -214,7 +217,7 @@ describe('الحلقة وحدود التكرار (max_visits / max_steps)', () =
     assert.match(log.error, /max_visits/);
     assert.deepEqual(
       log.steps.map((s) => s.name),
-      ['classifier', 'responder', 'reviewer', 'responder', 'reviewer', 'responder', 'reviewer']
+      ['classifier', 'router', 'responder', 'reviewer', 'responder', 'reviewer', 'responder', 'reviewer']
     );
     assert.equal(log.steps.at(-1).name, 'reviewer'); // آخر شي انسجل مراجعة، مو رد بلا مراجعة
   });
@@ -227,7 +230,7 @@ describe('الحلقة وحدود التكرار (max_visits / max_steps)', () =
       agents, approve: approveWith('approved'), runsDir: tmpRunsDir(), log() {},
     });
     assert.equal(run.status, 'completed');
-    assert.equal(counts.responder, 3);
+    assert.equal(counts.general_responder, 3);
     assert.equal(counts.reviewer, 3);
   });
 
@@ -332,7 +335,7 @@ describe('الموافقة البشرية', () => {
 
     assert.equal(run.status, 'waiting_approval');
     assert.equal(run.finishedAt, null);
-    assert.deepEqual([counts.classifier, counts.responder, counts.reviewer], [1, 1, 1]);
+    assert.deepEqual([counts.classifier, counts.general_responder, counts.reviewer], [1, 1, 1]);
     const [log] = readLogs(runsDir);
     assert.equal(log.status, 'waiting_approval');
     assert.equal(log.state.currentStepId, 'approval');
@@ -357,7 +360,7 @@ describe('الموافقة البشرية', () => {
 describe('فشل وكيل', () => {
   test('خطأ من وكيل: الخطوة والتنفيذ failed، والخطأ محفوظ بالسجل، والخطوات اللاحقة ما تشتغل', async () => {
     const runsDir = tmpRunsDir();
-    const { agents, counts } = makeAgents({ responder: () => { throw new Error('انفجر الوكيل'); } });
+    const { agents, counts } = makeAgents({ general_responder: () => { throw new Error('انفجر الوكيل'); } });
 
     await assert.rejects(
       runWorkflow(realWorkflow, INPUT, { agents, approve: approveWith('approved'), runsDir, log() {} }),
@@ -367,7 +370,7 @@ describe('فشل وكيل', () => {
     const [log] = readLogs(runsDir);
     assert.equal(log.status, 'failed');
     assert.equal(log.error, 'انفجر الوكيل');
-    assert.deepEqual(log.steps.map((s) => `${s.name}:${s.status}`), ['classifier:succeeded', 'responder:failed']);
+    assert.deepEqual(log.steps.map((s) => `${s.name}:${s.status}`), ['classifier:succeeded', 'router:succeeded', 'responder:failed']);
     assert.equal(counts.reviewer, undefined);
   });
 });
@@ -620,7 +623,7 @@ describe('خطوة tool في المحرك', () => {
     makeAgents({ classifier: () => ({ category: 'مالية', summary: 'x', priority: 'عالية', orderId }) });
   const complaint = (text) => ({ complaint: text });
   const stepNames = (run) => run.steps.map((s) => s.name);
-  const responderOrder = (calls) => calls.find((c) => c.agent === 'responder').inputs.order;
+  const responderOrder = (calls) => calls.find((c) => c.agent === 'general_responder').inputs.order;
   const opts = (agents, t, extra = {}) => ({
     agents, tools: t.tools, approve: approveWith('approved'), runsDir: tmpRunsDir(), log() {}, ...extra,
   });
@@ -630,7 +633,7 @@ describe('خطوة tool في المحرك', () => {
     const t = makeTools();
     const run = await runWorkflow(realWorkflow, complaint('انسحب مني المبلغ مرتين على الطلب 10234'), opts(agents, t));
 
-    assert.deepEqual(stepNames(run), ['classifier', 'order', 'responder', 'reviewer', 'approval']);
+    assert.deepEqual(stepNames(run), ['classifier', 'order', 'router', 'responder', 'reviewer', 'approval']);
     assert.equal(t.counts.prepare, 1);
     assert.equal(t.counts.run, 1);
     assert.deepEqual(t.calls[0], { orderId: '10234' }); // run يستلم الرقم بعد التنظيف، مو نص الشكوى
@@ -704,7 +707,7 @@ describe('خطوة tool في المحرك', () => {
       assert.equal(t.counts.prepare, 1);
       assert.equal(t.counts.run, 0); // الرقم الغلط ما وصل للأداة (ما لمس البيانات)
       assert.equal(run.status, 'completed');
-      assert.equal(counts.responder, 1);
+      assert.equal(counts.general_responder, 1);
       assert.deepEqual(responderOrder(calls), { found: false, reason: 'invalid_id' });
 
       const [log] = readLogs(runsDir);
@@ -732,7 +735,7 @@ describe('خطوة tool في المحرك', () => {
     assert.equal(log.steps.at(-1).name, 'order');
     assert.equal(log.steps.at(-1).status, 'failed');
     assert.equal(log.steps.at(-1).error, 'ملف الطلبات تالف');
-    assert.equal(counts.responder, undefined);
+    assert.equal(counts.general_responder, undefined);
   });
 
   test('prepare يرمي (إعداد غلط: الخطوة ما تمرر complaint): failed، و run ما ينستدعى', async () => {

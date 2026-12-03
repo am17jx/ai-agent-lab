@@ -535,7 +535,10 @@ describe('الأوامر: pending.js و decide.js', () => {
   const fakeAgents = (overrides = {}) =>
     makeAgents({
       classifier: () => ({ category: 'مالية', summary: 'x', priority: 'عالية', orderId: null }),
-      responder: () => ({ reply: 'رد للموافقة من الاختبار' }),
+      router: () => ({ agent: 'general_responder', reason: '' }),
+      billing_responder: () => ({ reply: 'رد للموافقة من الاختبار' }),
+      technical_responder: () => ({ reply: 'رد للموافقة من الاختبار' }),
+      general_responder: () => ({ reply: 'رد للموافقة من الاختبار' }),
       reviewer: () => ({ approved: true, notes: '' }),
       ...overrides,
     }).agents;
@@ -563,7 +566,7 @@ describe('الأوامر: pending.js و decide.js', () => {
 
   test('pending.js يعرض الرد كامل بدون قص، لأن البصمة تغطي النص كله', async () => {
     const longReply = `بداية الرد ${'كلام '.repeat(120)}نهاية الرد`;
-    const { runsDir } = await pausedReal({ responder: () => ({ reply: longReply }) });
+    const { runsDir } = await pausedReal({ general_responder: () => ({ reply: longReply }) });
     const { stdout } = await cli('pending.js', [], runsDir);
     assert.ok(stdout.includes(`reply: ${longReply}\n`), 'الرد لازم ينعرض كامل');
     assert.equal(hashIn(stdout), sha8({ reply: longReply }));

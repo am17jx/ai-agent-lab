@@ -11,7 +11,7 @@
       },
       "next": {
         "if": { "field": "steps.classifier.orderId", "equals": null },
-        "then": "responder",
+        "then": "router",
         "else": "order"
       }
     },
@@ -23,11 +23,21 @@
         "orderId": "{{steps.classifier.orderId}}",
         "complaint": "{{input.complaint}}"
       },
+      "next": "router"
+    },
+    {
+      "id": "router",
+      "agent": "router",
+      "inputs": {
+        "complaint": "{{input.complaint}}"
+      },
       "next": "responder"
     },
     {
       "id": "responder",
-      "agent": "responder",
+      "agent": "{{steps.router.agent}}",
+      "allowed_agents": ["billing_responder", "technical_responder", "general_responder"],
+      "default_agent": "general_responder",
       "max_visits": 3,
       "inputs": {
         "complaint": "{{input.complaint}}",

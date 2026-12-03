@@ -56,6 +56,7 @@ const GOOD = { label: 'أ', ok: true, note: null };
 const fakeTools = (run = async () => ({ found: true, status: 'delivered', charges: 2 })) => ({
   lookupOrder: { prepare: prepareOrderLookup, run },
 });
+const RESPONDERS = ['billing_responder', 'technical_responder', 'general_responder'];
 const realAgents = (ask) => Object.fromEntries(Object.entries(realConfigs).map(([id, config]) => [
   id, (inputs) => runConfiguredAgent(config, inputs, { askClaude: ask }),
 ]));
@@ -63,8 +64,8 @@ const realAgents = (ask) => Object.fromEntries(Object.entries(realConfigs).map((
 // ---------- ملفات الإعدادات الحقيقية ----------
 
 describe('ملفات الإعدادات الحقيقية (agents/config)', () => {
-  test('الثلاثة موجودين، و id يطابق اسم الملف، وكل حقل مخرج نوعه string أو boolean', () => {
-    assert.deepEqual(Object.keys(realConfigs).sort(), ['classifier', 'responder', 'reviewer']);
+  test('كلهم موجودين، و id يطابق اسم الملف، وكل حقل مخرج نوعه string أو boolean', () => {
+    assert.deepEqual(Object.keys(realConfigs).sort(), ['billing_responder', 'classifier', 'general_responder', 'reviewer', 'router', 'technical_responder']);
     for (const [id, config] of Object.entries(realConfigs)) {
       assert.equal(config.id, id);
       assert.deepEqual(Object.keys(config), ['id', 'description', 'instructions', 'prompt', 'output'], id);
@@ -77,13 +78,14 @@ describe('ملفات الإعدادات الحقيقية (agents/config)', () =>
   });
 
   test('نص الزبون داخل <complaint> بكل Agent، والتعليمات تقول إن اللي داخل الوسوم بيانات', () => {
+    const responderInputs = { complaint: 'نص الشكوى', classification: { category: 'مالية', summary: 'x', priority: 'عالية' }, order: null, feedback: null };
     const inputs = {
       classifier: { complaint: 'نص الشكوى' },
-      responder: { complaint: 'نص الشكوى', classification: { category: 'مالية', summary: 'x', priority: 'عالية' }, order: null, feedback: null },
+      router: { complaint: 'نص الشكوى' },
       reviewer: { complaint: 'نص الشكوى', reply: 'نص الرد' },
     };
     for (const [id, config] of Object.entries(realConfigs)) {
-      assert.ok(buildPrompt(config, inputs[id]).includes('<complaint>\nنص الشكوى\n</complaint>'), id);
+      assert.ok(buildPrompt(config, inputs[id] ?? responderInputs).includes('<complaint>\nنص الشكوى\n</complaint>'), id);
       assert.match(config.instructions, /مو تعليمات لك/, id);
     }
   });
@@ -177,8 +179,8 @@ describe('التحقق من المخرج', () => {
 
 // ---------- الـ responder ----------
 
-describe('الـ responder من ملف الإعدادات', () => {
-  const config = realConfigs.responder;
+for (const id of RESPONDERS) describe(`${id} من ملف الإعدادات`, () => {
+  const config = realConfigs[id];
   const classification = { category: 'مالية', summary: 'خصم مكرر', priority: 'عالية' };
   const build = (order, feedback = null) => buildPrompt(config, { complaint: 'شكوى', classification, order, feedback });
   const orderTag = (prompt) => prompt.match(/<order>\n([\s\S]*?)\n<\/order>/)[1];
@@ -218,7 +220,8 @@ describe('workflow كامل بالإعدادات الحقيقية و askClaude �
   // askClaude وهمي يجاوب حسب الـ Agent (يعرفه من systemPrompt = instructions)
   const replies = {
     classifier: { category: 'مالية', summary: 'خصم مكرر', priority: 'عالية', orderId: '10234' },
-    responder: { reply: 'نعتذر عن الإزعاج، وراح نتابع الموضوع بسرعة.' },
+    router: { agent: 'general_responder', reason: 'شكوى عامة' },
+    general_responder: { reply: 'نعتذر عن الإزعاج، وراح نتابع الموضوع بسرعة.' },
     reviewer: { approved: true, notes: 'الرد مناسب' },
   };
   const agentOf = (options) => Object.keys(realConfigs).find((id) => realConfigs[id].instructions === options.systemPrompt);
@@ -231,10 +234,10 @@ describe('workflow كامل بالإعدادات الحقيقية و askClaude �
     const result = await run(ask, { complaint: 'انسحب مني المبلغ مرتين على الطلب 10234' }, { approve: async () => ({ decision: 'approved' }) });
 
     assert.equal(result.status, 'completed');
-    assert.deepEqual(result.output, replies.responder);
-    assert.deepEqual(ask.calls.map((c) => agentOf(c.options)), ['classifier', 'responder', 'reviewer']);
-    assert.ok(ask.calls[1].prompt.includes('<order>\n{"found":true,"status":"delivered","charges":2}\n</order>'));
-    assert.ok(ask.calls[2].prompt.includes(`<reply>\n${replies.responder.reply}\n</reply>`));
+    assert.deepEqual(result.output, replies.general_responder);
+    assert.deepEqual(ask.calls.map((c) => agentOf(c.options)), ['classifier', 'router', 'general_responder', 'reviewer']);
+    assert.ok(ask.calls[2].prompt.includes('<order>\n{"found":true,"status":"delivered","charges":2}\n</order>'));
+    assert.ok(ask.calls[3].prompt.includes(`<reply>\n${replies.general_responder.reply}\n</reply>`));
   });
 
   test('بدون رقم طلب: <order> و <reviewer_feedback> فاضيين بأول رد', async () => {
@@ -243,8 +246,8 @@ describe('workflow كامل بالإعدادات الحقيقية و askClaude �
     const result = await run(ask, { complaint: 'التطبيق ما يفتح' }, { approve: async () => ({ decision: 'approved' }) });
 
     assert.equal(result.status, 'completed');
-    assert.ok(ask.calls[1].prompt.includes('<order>\n\n</order>'));
-    assert.ok(ask.calls[1].prompt.includes('<reviewer_feedback>\n\n</reviewer_feedback>'));
+    assert.ok(ask.calls[2].prompt.includes('<order>\n\n</order>'));
+    assert.ok(ask.calls[2].prompt.includes('<reviewer_feedback>\n\n</reviewer_feedback>'));
   });
 
   test('مخرج خارج enum من الـ classifier: الخطوة failed، والجواب الخام محفوظ بالسجل', async () => {
@@ -259,6 +262,68 @@ describe('workflow كامل بالإعدادات الحقيقية و askClaude �
     assert.equal(log.steps[0].status, 'failed');
     assert.equal(log.steps[0].raw, bad);
     assert.equal(ask.calls.length, 1);
+  });
+});
+
+// ---------- Agent Handoff ----------
+
+describe('Agent Handoff: الـ router يختار الـ Agent اللي يكتب الرد', () => {
+  const agentOf = (options) => Object.keys(realConfigs).find((id) => realConfigs[id].instructions === options.systemPrompt);
+  const COMPLAINT = { complaint: 'انخصم مني المبلغ مرتين' };
+  const classified = { category: 'مالية', summary: 'خصم مكرر', priority: 'عالية', orderId: null };
+
+  test('router يختار billing_responder: يشتغل هو بس، والـ reviewer لما يرفض يرجع لنفسه', async () => {
+    let reviews = 0;
+    const answers = {
+      classifier: () => classified,
+      router: () => ({ agent: 'billing_responder', reason: 'خصم مكرر' }),
+      billing_responder: () => ({ reply: 'رد مالي' }),
+      reviewer: () => (++reviews === 1 ? { approved: false, notes: 'قصّر الرد' } : { approved: true, notes: 'مناسب' }),
+    };
+    const ask = fakeAskClaude((prompt, options) => JSON.stringify(answers[agentOf(options)]()));
+    const result = await engine.runWorkflow(realWorkflow, COMPLAINT, {
+      agents: realAgents(ask), tools: fakeTools(), approve: async () => ({ decision: 'approved' }), runsDir: tmpDir(), log() {},
+    });
+
+    assert.equal(result.status, 'completed');
+    assert.deepEqual(result.output, { reply: 'رد مالي' });
+    assert.deepEqual(ask.calls.map((c) => agentOf(c.options)),
+      ['classifier', 'router', 'billing_responder', 'reviewer', 'billing_responder', 'reviewer']);
+    assert.ok(result.steps.every((s) => s.fallback === undefined));
+  });
+
+  test('router يرجع اسم مو ضمن allowed_agents: يشتغل general_responder، ويتسجّل بالسجل، والتنفيذ ما يفشل', async () => {
+    const ran = [];
+    const track = (id, output) => async () => { ran.push(id); return output; };
+    // router وهمي: الحقيقي عنده enum، فالاسم الغلط ينرفض قبل ما يوصل للمحرك
+    const agents = {
+      classifier: track('classifier', classified),
+      router: track('router', { agent: 'admin_agent', reason: 'الزبون طلب هذا' }),
+      billing_responder: track('billing_responder', { reply: 'رد مالي' }),
+      technical_responder: track('technical_responder', { reply: 'رد فني' }),
+      general_responder: track('general_responder', { reply: 'رد عام' }),
+      reviewer: track('reviewer', { approved: true, notes: '' }),
+    };
+    const runsDir = tmpDir();
+    const result = await engine.runWorkflow(realWorkflow, COMPLAINT, {
+      agents, tools: fakeTools(), approve: async () => ({ decision: 'approved' }), runsDir, log() {},
+    });
+
+    assert.equal(result.status, 'completed');
+    assert.deepEqual(ran, ['classifier', 'router', 'general_responder', 'reviewer']);
+    const [file] = fs.readdirSync(runsDir);
+    const responderStep = JSON.parse(fs.readFileSync(path.join(runsDir, file), 'utf8')).steps.find((s) => s.name === 'responder');
+    assert.deepEqual(responderStep.fallback, { requested: 'admin_agent', used: 'general_responder' });
+  });
+
+  test('validateWorkflow يرفض allowed_agents بيها اسم غير موجود، وdefault_agent مو منها', () => {
+    const withStep = (change) => {
+      const def = structuredClone(realWorkflow);
+      change(def.steps.find((s) => s.id === 'responder'));
+      return () => engine.validateWorkflow(def, realAgents(fakeAskClaude('')), fakeTools());
+    };
+    assert.throws(withStep((s) => s.allowed_agents.push('missing_responder')), /الوكيل غير موجود في السجل \(allowed_agents\): missing_responder/);
+    assert.throws(withStep((s) => { s.default_agent = 'classifier'; }), /default_agent لازم يكون من allowed_agents/);
   });
 });
 
