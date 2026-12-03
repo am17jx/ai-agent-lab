@@ -1,11 +1,13 @@
-// يعرض التنفيذات المتوقفة بانتظار موافقة بشرية.
+// يعرض التنفيذات المتوقفة بانتظار موافقة بشرية، مع بصمة الرد اللي يطلبها decide.js.
 // الاستخدام: node pending.js
 const { listRuns, RUNS_DIR } = require('./lib/runLogger');
+const { pendingApproval } = require('./lib/engine');
 
 const preview = (text, max = 120) => {
   const s = typeof text === 'string' ? text : JSON.stringify(text);
   return s && s.length > max ? `${s.slice(0, max)}…` : s;
 };
+const asText = (value) => (typeof value === 'string' ? value : JSON.stringify(value));
 
 const { runs, unreadable } = listRuns();
 const waiting = runs
@@ -17,19 +19,27 @@ if (waiting.length === 0) {
 } else {
   console.log(`تنفيذات بانتظار موافقة: ${waiting.length}\n`);
   for (const run of waiting) {
-    const stepId = run.state?.currentStepId;
-    const entry = [...(run.steps ?? [])].reverse().find((s) => s.name === stepId && s.status === 'running');
-
     console.log(`● ${run.id}`);
-    console.log(`  workflow: ${run.workflow}   بدأ: ${run.startedAt}   الخطوة: ${stepId ?? '?'}`);
+    console.log(`  workflow: ${run.workflow}   بدأ: ${run.startedAt}   الخطوة: ${run.state?.currentStepId ?? '?'}`);
     if (run.input?.complaint !== undefined) console.log(`  الشكوى: ${preview(run.input.complaint)}`);
-    for (const [key, value] of Object.entries(entry?.input ?? {})) {
-      console.log(`  ${key}: ${preview(value, 300)}`);
-    }
+
     if (!run.definition || !run.state) {
       console.log('  ⚠️ سجل قديم بدون حالة محفوظة: ما يمكن استئنافه');
     } else {
-      console.log(`  للقرار: node decide.js ${run.id} approve|reject ["ملاحظة"]`);
+      let approval;
+      try {
+        approval = pendingApproval(run);
+      } catch (err) {
+        console.log(`  ⚠️ ${err.message}`);
+      }
+      if (approval) {
+        // اللي ينطلب عليه القرار ينعرض كامل بدون قص: البصمة تغطي النص كله
+        for (const [key, value] of Object.entries(approval.inputs)) {
+          console.log(`  ${key}: ${asText(value)}`);
+        }
+        console.log(`  البصمة: ${approval.hash}`);
+        console.log(`  للقرار: node decide.js ${run.id} approve|reject --hash ${approval.hash} ["ملاحظة"]`);
+      }
     }
     console.log();
   }

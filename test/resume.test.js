@@ -63,6 +63,14 @@ function makeAgents(overrides = {}) {
 
 const decision = (d, extra = {}) => ({ decision: d, comment: '', decidedBy: 'tester', ...extra });
 
+// البصمة محسوبة هنا بشكل مستقل عن المحرك، مثل ما يحسبها أي أحد: أول 8 حروف من SHA-256 للرد المعروض
+const sha8 = (value) => crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 8);
+// بصمة الرد اللي ينتظر قرار حاليًا (مدخل خطوة الموافقة المفتوحة بالسجل)
+const shownHash = (runsDir, runId) =>
+  sha8(readRun(runsDir, runId).steps.findLast((s) => s.status === 'running').input);
+// للاختبارات اللي لازم ترفض قبل ما توصل لفحص البصمة (تنفيذ غير موجود، رقم غلط، حالة منتهية)
+const ANY_HASH = '00000000';
+
 // يشغّل workflow بدون approve لحد ما يوقف عند الموافقة
 async function pause(def = WF, { agents = makeAgents().agents, runsDir = tmpDir() } = {}) {
   const run = await runWorkflow(def, INPUT, { agents, runsDir, ...quiet });
@@ -118,7 +126,7 @@ describe('الاستئناف', () => {
     const { agents, counts, calls } = makeAgents();
     const { runId, runsDir } = await pause(WF, { agents });
 
-    const run = await resumeRun(runId, decision('approved', { comment: 'تمام' }), { agents, runsDir, ...quiet });
+    const run = await resumeRun(runId, decision('approved', { comment: 'تمام', hash: shownHash(runsDir, runId) }), { agents, runsDir, ...quiet });
 
     assert.equal(run.status, 'completed');
     assert.equal(counts.draft, 1);
@@ -140,7 +148,7 @@ describe('الاستئناف', () => {
     const { agents, counts } = makeAgents();
     const { runId, runsDir } = await pause(WF, { agents });
 
-    const run = await resumeRun(runId, decision('rejected', { comment: 'الرد عام' }), { agents, runsDir, ...quiet });
+    const run = await resumeRun(runId, decision('rejected', { comment: 'الرد عام', hash: shownHash(runsDir, runId) }), { agents, runsDir, ...quiet });
 
     assert.equal(run.status, 'rejected');
     assert.equal(counts.notify, undefined);
@@ -160,11 +168,11 @@ describe('الاستئناف', () => {
         draft: async () => { throw new Error('draft ما لازم ينعاد'); },
         notify: async (i) => ({ sent: true, decision: i.decision }),
       };
-      resumeRun(process.argv[1], { decision: 'approved', decidedBy: 'child' }, { agents, runsDir: process.argv[2], log() {} })
+      resumeRun(process.argv[1], { decision: 'approved', decidedBy: 'child', hash: process.argv[3] }, { agents, runsDir: process.argv[2], log() {} })
         .then((r) => console.log('RESULT:' + JSON.stringify({ status: r.status, output: r.output })))
         .catch((e) => { console.log('ERROR:' + e.message); process.exitCode = 1; });
     `;
-    const { code, stdout } = await runNode(['-e', script, runId, runsDir]);
+    const { code, stdout } = await runNode(['-e', script, runId, runsDir, shownHash(runsDir, runId)]);
 
     assert.equal(code, 0, stdout);
     assert.deepEqual(JSON.parse(stdout.match(/RESULT:(.*)/)[1]), {
@@ -202,7 +210,7 @@ describe('الاستئناف', () => {
     assert.equal(readRun(runsDir, runId).status, 'waiting_approval');
 
     const { agents, counts } = makeAgents();
-    const run = await resumeRun(runId, decision('approved'), { agents, runsDir, ...quiet });
+    const run = await resumeRun(runId, decision('approved', { hash: shownHash(runsDir, runId) }), { agents, runsDir, ...quiet });
     assert.equal(run.status, 'completed');
     assert.equal(counts.notify, 1);
     assert.equal(counts.draft, undefined);
@@ -216,13 +224,14 @@ describe('القرار مرة وحدة فقط', () => {
     test(`قرار ثاني بعد ${first} يرفض، والسجل والخطوات ما تتغير`, async () => {
       const { agents, counts } = makeAgents();
       const { runId, runsDir } = await pause(WF, { agents });
-      await resumeRun(runId, decision(first, { comment: 'الأول' }), { agents, runsDir, ...quiet });
+      const hash = shownHash(runsDir, runId); // نفس البصمة الصحيحة للقرارين: الثاني يرفض لأنه ثاني، مو بسبب البصمة
+      await resumeRun(runId, decision(first, { comment: 'الأول', hash }), { agents, runsDir, ...quiet });
       const before = fs.readFileSync(path.join(runsDir, `${runId}.json`), 'utf8');
       const notifyBefore = counts.notify;
 
       const second = first === 'approved' ? 'rejected' : 'approved';
       await assert.rejects(
-        resumeRun(runId, decision(second, { comment: 'الثاني' }), { agents, runsDir, ...quiet }),
+        resumeRun(runId, decision(second, { comment: 'الثاني', hash }), { agents, runsDir, ...quiet }),
         /مو بانتظار موافقة/
       );
 
@@ -235,10 +244,11 @@ describe('القرار مرة وحدة فقط', () => {
     const { agents } = makeAgents();
     const { runId, runsDir } = await pause(WF, { agents });
 
-    await assert.rejects(resumeRun(runId, { decision: 'maybe' }, { agents, runsDir, ...quiet }), /قرار غير صالح/);
+    const hash = shownHash(runsDir, runId);
+    await assert.rejects(resumeRun(runId, { decision: 'maybe', hash }, { agents, runsDir, ...quiet }), /قرار غير صالح/);
     assert.equal(readRun(runsDir, runId).status, 'waiting_approval');
 
-    const run = await resumeRun(runId, decision('approved'), { agents, runsDir, ...quiet });
+    const run = await resumeRun(runId, decision('approved', { hash }), { agents, runsDir, ...quiet });
     assert.equal(run.status, 'completed');
   });
 
@@ -247,13 +257,16 @@ describe('القرار مرة وحدة فقط', () => {
     const { agents } = makeAgents();
     delete agents.notify;
 
-    await assert.rejects(resumeRun(runId, decision('approved'), { agents, runsDir, ...quiet }), /الوكيل غير موجود/);
+    await assert.rejects(
+      resumeRun(runId, decision('approved', { hash: shownHash(runsDir, runId) }), { agents, runsDir, ...quiet }),
+      /الوكيل غير موجود/
+    );
     assert.equal(readRun(runsDir, runId).status, 'waiting_approval');
   });
 
   test('تنفيذ غير موجود يرفض', async () => {
     await assert.rejects(
-      resumeRun(crypto.randomUUID(), decision('approved'), { agents: makeAgents().agents, runsDir: tmpDir(), ...quiet }),
+      resumeRun(crypto.randomUUID(), decision('approved', { hash: ANY_HASH }), { agents: makeAgents().agents, runsDir: tmpDir(), ...quiet }),
       /التنفيذ غير موجود/
     );
   });
@@ -261,7 +274,7 @@ describe('القرار مرة وحدة فقط', () => {
   for (const badId of ['../../etc/passwd', '', 'abc', `${crypto.randomUUID()}/../x`]) {
     test(`رقم تنفيذ غير صالح يرفض قبل ما يبني أي مسار: ${JSON.stringify(badId)}`, async () => {
       await assert.rejects(
-        resumeRun(badId, decision('approved'), { agents: makeAgents().agents, runsDir: tmpDir(), ...quiet }),
+        resumeRun(badId, decision('approved', { hash: ANY_HASH }), { agents: makeAgents().agents, runsDir: tmpDir(), ...quiet }),
         /رقم التنفيذ غير صالح/
       );
     });
@@ -274,7 +287,10 @@ describe('القرار مرة وحدة فقط', () => {
       agents, runsDir, approve: async () => ({ decision: 'approved' }), ...quiet,
     });
     assert.equal(run.status, 'completed');
-    await assert.rejects(resumeRun(run.id, decision('approved'), { agents, runsDir, ...quiet }), /مو بانتظار موافقة \(الحالة الحالية: completed\)/);
+    await assert.rejects(
+      resumeRun(run.id, decision('approved', { hash: ANY_HASH }), { agents, runsDir, ...quiet }),
+      /مو بانتظار موافقة \(الحالة الحالية: completed\)/
+    );
   });
 
   test('تنفيذ فاشل يرفض', async () => {
@@ -283,9 +299,85 @@ describe('القرار مرة وحدة فقط', () => {
     await assert.rejects(runWorkflow(WF, INPUT, { agents, runsDir, ...quiet }), /انفجر/);
     const [file] = fs.readdirSync(runsDir);
     await assert.rejects(
-      resumeRun(file.replace('.json', ''), decision('approved'), { agents, runsDir, ...quiet }),
+      resumeRun(file.replace('.json', ''), decision('approved', { hash: ANY_HASH }), { agents, runsDir, ...quiet }),
       /مو بانتظار موافقة \(الحالة الحالية: failed\)/
     );
+  });
+});
+
+// ---------- بصمة الرد ----------
+
+describe('بصمة الرد: القرار يخص الرد اللي انعرض', () => {
+  const runFile = (runsDir, runId) => path.join(runsDir, `${runId}.json`);
+
+  test('بصمة صحيحة (أول 8 حروف من SHA-256 للرد) توافق، وتنحفظ داخل القرار', async () => {
+    const { agents } = makeAgents();
+    const { runId, runsDir } = await pause(WF, { agents });
+    const hash = sha8({ reply: 'مسودة الرد' }); // محسوبة من النص مباشرة، بدون أي شي من المحرك
+    assert.match(hash, /^[0-9a-f]{8}$/);
+
+    const run = await resumeRun(runId, decision('approved', { hash }), { agents, runsDir, ...quiet });
+
+    assert.equal(run.status, 'completed');
+    assert.equal(readRun(runsDir, runId).steps.find((s) => s.name === 'approval').output.replyHash, hash);
+  });
+
+  test('بصمة غلط (من تنفيذ ثاني ورده مختلف) ترفض بدون ما تستهلك القرار', async () => {
+    const { agents, counts } = makeAgents();
+    const { runId, runsDir } = await pause(WF, { agents });
+    const other = await pause(WF, { agents: makeAgents({ draft: () => ({ reply: 'رد تنفيذ ثاني' }) }).agents, runsDir });
+    const otherHash = shownHash(runsDir, other.runId);
+    assert.notEqual(otherHash, shownHash(runsDir, runId));
+    const before = fs.readFileSync(runFile(runsDir, runId), 'utf8');
+
+    await assert.rejects(
+      resumeRun(runId, decision('approved', { hash: otherHash }), { agents, runsDir, ...quiet }),
+      /البصمة ما تطابق الرد الحالي/
+    );
+
+    assert.equal(fs.readFileSync(runFile(runsDir, runId), 'utf8'), before); // السجل ما تغيّر: لا قرار ولا حالة
+    assert.equal(readRun(runsDir, runId).status, 'waiting_approval');
+    assert.equal(counts.notify, undefined);
+
+    const run = await resumeRun(runId, decision('approved', { hash: shownHash(runsDir, runId) }), { agents, runsDir, ...quiet });
+    assert.equal(run.status, 'completed'); // الموافقة بقت معلّقة، فالقرار الصحيح بعدها يمشي
+  });
+
+  for (const missing of [undefined, '']) {
+    test(`بدون بصمة (${JSON.stringify(missing)}) يرفض، والتنفيذ يبقى waiting_approval`, async () => {
+      const { agents, counts } = makeAgents();
+      const { runId, runsDir } = await pause(WF, { agents });
+      const before = fs.readFileSync(runFile(runsDir, runId), 'utf8');
+
+      await assert.rejects(
+        resumeRun(runId, decision('approved', { hash: missing }), { agents, runsDir, ...quiet }),
+        /بصمة الرد مطلوبة/
+      );
+      assert.equal(fs.readFileSync(runFile(runsDir, runId), 'utf8'), before);
+      assert.equal(counts.notify, undefined);
+    });
+  }
+
+  test('تعديل الرد بالسجل بعد العرض يخلي البصمة القديمة ترفض', async () => {
+    const { agents, counts } = makeAgents();
+    const { runId, runsDir } = await pause(WF, { agents });
+    const shown = shownHash(runsDir, runId); // الموافق شاف الرد وأخذ بصمته
+
+    // بعد العرض: أحد يعدّل الرد بنسخة state (هي اللي يكمل منها التنفيذ)، ويخلي نسخة سجل الخطوة مثل ما هي
+    const saved = readRun(runsDir, runId);
+    saved.state.stepOutputs.draft.reply = 'رد معدّل بعد العرض';
+    fs.writeFileSync(runFile(runsDir, runId), JSON.stringify(saved, null, 2));
+
+    await assert.rejects(
+      resumeRun(runId, decision('approved', { hash: shown }), { agents, runsDir, ...quiet }),
+      /البصمة ما تطابق الرد الحالي/
+    );
+    assert.equal(readRun(runsDir, runId).status, 'waiting_approval');
+    assert.equal(counts.notify, undefined);
+
+    // بصمة الرد الجديد (لازم أحد يعرضه ويشوفه أول) هي اللي تنقبل
+    const run = await resumeRun(runId, decision('approved', { hash: sha8({ reply: 'رد معدّل بعد العرض' }) }), { agents, runsDir, ...quiet });
+    assert.equal(run.status, 'completed');
   });
 });
 
@@ -307,7 +399,7 @@ describe('نسخة التعريف المحفوظة بالسجل', () => {
     modified.output = '{{steps.other}}';
     fs.writeFileSync(file, JSON.stringify(modified));
 
-    const run = await resumeRun(paused.id, decision('approved'), { agents, runsDir, ...quiet });
+    const run = await resumeRun(paused.id, decision('approved', { hash: shownHash(runsDir, paused.id) }), { agents, runsDir, ...quiet });
     assert.equal(counts.notify, 1);
     assert.equal(counts.other, undefined);
     assert.deepEqual(run.output, { sent: true, decision: 'approved' });
@@ -321,7 +413,7 @@ describe('نسخة التعريف المحفوظة بالسجل', () => {
     const paused = await runWorkflow(file, INPUT, { agents, runsDir, ...quiet });
     fs.rmSync(file);
 
-    const run = await resumeRun(paused.id, decision('approved'), { agents, runsDir, ...quiet });
+    const run = await resumeRun(paused.id, decision('approved', { hash: shownHash(runsDir, paused.id) }), { agents, runsDir, ...quiet });
     assert.equal(run.status, 'completed');
   });
 });
@@ -344,12 +436,12 @@ describe('العدّادات تستمر بين الاستئنافات', () => {
     const { agents, counts } = makeAgents();
     const { runId, runsDir } = await pause(loop({}, { max_visits: 2 }), { agents });
 
-    const second = await resumeRun(runId, decision('approved'), { agents, runsDir, ...quiet });
+    const second = await resumeRun(runId, decision('approved', { hash: shownHash(runsDir, runId) }), { agents, runsDir, ...quiet });
     assert.equal(second.status, 'waiting_approval');
     assert.equal(readRun(runsDir, runId).state.visits.draft, 2);
 
     await assert.rejects(
-      resumeRun(runId, decision('approved'), { agents, runsDir, ...quiet }),
+      resumeRun(runId, decision('approved', { hash: shownHash(runsDir, runId) }), { agents, runsDir, ...quiet }),
       /الخطوة "draft" تجاوزت max_visits \(2\)/
     );
     assert.equal(counts.draft, 2);
@@ -361,11 +453,11 @@ describe('العدّادات تستمر بين الاستئنافات', () => {
     const { runId, runsDir } = await pause(loop({ max_steps: 4 }), { agents });
     assert.equal(readRun(runsDir, runId).state.stepCount, 2);
 
-    await resumeRun(runId, decision('approved'), { agents, runsDir, ...quiet }); // خطوة 3 و4 ثم توقف
+    await resumeRun(runId, decision('approved', { hash: shownHash(runsDir, runId) }), { agents, runsDir, ...quiet }); // خطوة 3 و4 ثم توقف
     assert.equal(readRun(runsDir, runId).state.stepCount, 4);
 
     await assert.rejects(
-      resumeRun(runId, decision('approved'), { agents, runsDir, ...quiet }),
+      resumeRun(runId, decision('approved', { hash: shownHash(runsDir, runId) }), { agents, runsDir, ...quiet }),
       /تجاوز الحد الأقصى للخطوات \(4\)/
     );
     assert.equal(counts.draft, 2);
@@ -378,7 +470,7 @@ describe('كتابة السجل الذرية', () => {
   test('ما يبقى أي ملف مؤقت بعد الإيقاف والاستئناف', async () => {
     const { agents } = makeAgents();
     const { runId, runsDir } = await pause(WF, { agents });
-    await resumeRun(runId, decision('approved'), { agents, runsDir, ...quiet });
+    await resumeRun(runId, decision('approved', { hash: shownHash(runsDir, runId) }), { agents, runsDir, ...quiet });
     assert.deepEqual(fs.readdirSync(runsDir), [`${runId}.json`]);
   });
 
@@ -422,29 +514,41 @@ describe('كتابة السجل الذرية', () => {
 
 describe('الأوامر: pending.js و decide.js', () => {
   // workflow.json الحقيقي بوكلاء وهميين: الموافقة آخر خطوة، فـ decide.js ما يشغّل أي وكيل حقيقي
-  const fakeAgents = () =>
+  const fakeAgents = (overrides = {}) =>
     makeAgents({
       classifier: () => ({ category: 'مالية', summary: 'x', priority: 'عالية', orderId: null }),
       responder: () => ({ reply: 'رد للموافقة من الاختبار' }),
       reviewer: () => ({ approved: true, notes: '' }),
+      ...overrides,
     }).agents;
 
-  async function pausedReal() {
+  async function pausedReal(overrides) {
     const runsDir = tmpDir();
-    const run = await runWorkflow(realWorkflow, { complaint: 'شكوى للاختبار' }, { agents: fakeAgents(), runsDir, ...quiet });
+    const run = await runWorkflow(realWorkflow, { complaint: 'شكوى للاختبار' }, { agents: fakeAgents(overrides), runsDir, ...quiet });
     assert.equal(run.status, 'waiting_approval');
     return { runId: run.id, runsDir };
   }
   const cli = (script, args, runsDir) => runNode([path.join(ROOT, script), ...args], { env: { RUNS_DIR: runsDir } });
   const osUser = (() => { try { return os.userInfo().username; } catch { return null; } })();
+  const hashIn = (pendingStdout) => pendingStdout.match(/البصمة: ([0-9a-f]{8})/)?.[1];
+  const REPLY_HASH = sha8({ reply: 'رد للموافقة من الاختبار' });
 
-  test('pending.js يعرض التنفيذ المتوقف، ورده، وأمر القرار', async () => {
+  test('pending.js يعرض التنفيذ المتوقف، ورده، وبصمته، وأمر القرار بالبصمة', async () => {
     const { runId, runsDir } = await pausedReal();
     const { code, stdout } = await cli('pending.js', [], runsDir);
     assert.equal(code, 0);
     assert.match(stdout, new RegExp(runId));
     assert.match(stdout, /reply: رد للموافقة من الاختبار/);
-    assert.match(stdout, new RegExp(`node decide.js ${runId}`));
+    assert.equal(hashIn(stdout), REPLY_HASH);
+    assert.match(stdout, new RegExp(`node decide.js ${runId} approve\\|reject --hash ${REPLY_HASH}`));
+  });
+
+  test('pending.js يعرض الرد كامل بدون قص، لأن البصمة تغطي النص كله', async () => {
+    const longReply = `بداية الرد ${'كلام '.repeat(120)}نهاية الرد`;
+    const { runsDir } = await pausedReal({ responder: () => ({ reply: longReply }) });
+    const { stdout } = await cli('pending.js', [], runsDir);
+    assert.ok(stdout.includes(`reply: ${longReply}\n`), 'الرد لازم ينعرض كامل');
+    assert.equal(hashIn(stdout), sha8({ reply: longReply }));
   });
 
   test('pending.js بدون تنفيذات متوقفة', async () => {
@@ -452,24 +556,25 @@ describe('الأوامر: pending.js و decide.js', () => {
     assert.match(stdout, /لا توجد تنفيذات بانتظار موافقة/);
   });
 
-  test('decide.js approve: يكمّل التنفيذ، ويحفظ الملاحظة واسم مستخدم النظام، وما يعود بالـ pending', async () => {
+  test('decide.js approve بالبصمة من pending.js: يكمّل التنفيذ، ويحفظ البصمة والملاحظة واسم مستخدم النظام', async () => {
     const { runId, runsDir } = await pausedReal();
-    const { code, stdout, stderr } = await cli('decide.js', [runId, 'approve', 'تمام'], runsDir);
+    const hash = hashIn((await cli('pending.js', [], runsDir)).stdout); // نفس اللي يسويه الموافق
+    const { code, stdout, stderr } = await cli('decide.js', [runId, 'approve', '--hash', hash, 'تمام'], runsDir);
 
     assert.equal(code, 0, stderr);
     assert.match(stdout, /الحالة: completed/);
     const approval = readRun(runsDir, runId).steps.find((s) => s.name === 'approval');
     assert.deepEqual(
-      { decision: approval.output.decision, comment: approval.output.comment, decidedBy: approval.output.decidedBy },
-      { decision: 'approved', comment: 'تمام', decidedBy: osUser }
+      { decision: approval.output.decision, comment: approval.output.comment, decidedBy: approval.output.decidedBy, replyHash: approval.output.replyHash },
+      { decision: 'approved', comment: 'تمام', decidedBy: osUser, replyHash: REPLY_HASH }
     );
     assert.doesNotMatch((await cli('pending.js', [], runsDir)).stdout, new RegExp(runId));
   });
 
   test('decide.js مرة ثانية على نفس التنفيذ: خطأ ورمز خروج 1', async () => {
     const { runId, runsDir } = await pausedReal();
-    await cli('decide.js', [runId, 'reject', 'لا'], runsDir);
-    const { code, stderr } = await cli('decide.js', [runId, 'approve'], runsDir);
+    await cli('decide.js', [runId, 'reject', '--hash', REPLY_HASH, 'لا'], runsDir);
+    const { code, stderr } = await cli('decide.js', [runId, 'approve', '--hash', REPLY_HASH], runsDir);
     assert.equal(code, 1);
     assert.match(stderr, /مو بانتظار موافقة/);
     assert.equal(readRun(runsDir, runId).status, 'rejected');
@@ -477,20 +582,54 @@ describe('الأوامر: pending.js و decide.js', () => {
 
   test('decide.js reject: الحالة rejected ورمز خروج 0', async () => {
     const { runId, runsDir } = await pausedReal();
-    const { code, stdout } = await cli('decide.js', [runId, 'reject', 'الرد عام'], runsDir);
+    const { code, stdout } = await cli('decide.js', [runId, 'reject', '--hash', REPLY_HASH, 'الرد عام'], runsDir);
     assert.equal(code, 0);
     assert.match(stdout, /الحالة: rejected/);
   });
 
   test('decide.js باستخدام غلط أو تنفيذ غير موجود: رمز خروج 1 ورسالة واضحة', async () => {
     const { runId, runsDir } = await pausedReal();
-    const badAction = await cli('decide.js', [runId, 'maybe'], runsDir);
+    const badAction = await cli('decide.js', [runId, 'maybe', '--hash', REPLY_HASH], runsDir);
     assert.equal(badAction.code, 1);
     assert.match(badAction.stderr, /الاستخدام/);
     assert.equal(readRun(runsDir, runId).status, 'waiting_approval');
 
-    const missing = await cli('decide.js', [crypto.randomUUID(), 'approve'], runsDir);
+    const missing = await cli('decide.js', [crypto.randomUUID(), 'approve', '--hash', ANY_HASH], runsDir);
     assert.equal(missing.code, 1);
     assert.match(missing.stderr, /التنفيذ غير موجود/);
+  });
+
+  for (const [label, args] of [['بدون --hash', []], ['--hash بدون قيمة', ['--hash']]]) {
+    test(`decide.js ${label}: خطأ استخدام ورمز خروج 1، والتنفيذ يبقى waiting_approval`, async () => {
+      const { runId, runsDir } = await pausedReal();
+      const { code, stderr } = await cli('decide.js', [runId, 'approve', ...args], runsDir);
+      assert.equal(code, 1);
+      assert.match(stderr, /الاستخدام: .*--hash <البصمة>/);
+      assert.equal(readRun(runsDir, runId).status, 'waiting_approval');
+    });
+  }
+
+  test('الرد تعدّل بالسجل بعد pending.js: decide.js بالبصمة القديمة يرفض، وpending يعرض الرد الجديد ببصمة جديدة', async () => {
+    const { runId, runsDir } = await pausedReal();
+    const oldHash = hashIn((await cli('pending.js', [], runsDir)).stdout);
+
+    const saved = readRun(runsDir, runId);
+    saved.state.stepOutputs.responder.reply = 'رد بديل ما شافه الموافق';
+    fs.writeFileSync(path.join(runsDir, `${runId}.json`), JSON.stringify(saved, null, 2));
+
+    const stale = await cli('decide.js', [runId, 'approve', '--hash', oldHash], runsDir);
+    assert.equal(stale.code, 1);
+    assert.match(stale.stderr, /البصمة ما تطابق الرد الحالي/);
+    assert.equal(readRun(runsDir, runId).status, 'waiting_approval');
+
+    // العرض الجديد يبيّن الرد اللي راح يُعتمد فعلًا، مو النسخة القديمة
+    const shown = (await cli('pending.js', [], runsDir)).stdout;
+    assert.match(shown, /reply: رد بديل ما شافه الموافق/);
+    const newHash = hashIn(shown);
+    assert.notEqual(newHash, oldHash);
+
+    const ok = await cli('decide.js', [runId, 'approve', '--hash', newHash], runsDir);
+    assert.equal(ok.code, 0, ok.stderr);
+    assert.deepEqual(readRun(runsDir, runId).output, { reply: 'رد بديل ما شافه الموافق' }); // المعتمد = المعروض
   });
 });
