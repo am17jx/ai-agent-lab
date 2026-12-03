@@ -27,6 +27,10 @@ if (mode === 'echo') {
   process.exit(1);
 } else if (mode === 'hang') {
   setTimeout(() => {}, 60000);
+} else if (mode === 'record') {
+  // يسجّل اللي استلمه بملف، ويرجّع جواب الـ Agent المحدد بالاختبار
+  fs.writeFileSync(process.env.FAKE_CLAUDE_RECORD, JSON.stringify({ argv: process.argv.slice(2), stdin }));
+  process.stdout.write(JSON.stringify({ is_error: false, result: process.env.FAKE_CLAUDE_RESULT }));
 }
 `,
   { mode: 0o755 }
@@ -44,7 +48,8 @@ const withMode = async (mode, fn) => {
   process.env.FAKE_CLAUDE_MODE = mode;
   try { return await fn(); } finally { delete process.env.FAKE_CLAUDE_MODE; }
 };
-const echo = async (prompt) => JSON.parse(await withMode('echo', () => askClaude(prompt)));
+const echo = async (prompt, options) => JSON.parse(await withMode('echo', () => askClaude(prompt, options)));
+const valueAfter = (argv, flag) => argv[argv.indexOf(flag) + 1];
 
 describe('askClaude: تمرير الـ prompt', () => {
   test('الـ prompt يمر عن طريق stdin، ومو موجود بالـ argv (ما يظهر بـ ps)', async () => {
@@ -65,14 +70,13 @@ describe('askClaude: تمرير الـ prompt', () => {
 describe('askClaude: العزل', () => {
   test('خيارات العزل كلها موجودة بالـ argv', async () => {
     const { argv } = await echo('x');
-    const valueAfter = (flag) => argv[argv.indexOf(flag) + 1];
 
     assert.equal(argv[0], '-p');
     assert.ok(argv.includes('--tools'));
-    assert.equal(valueAfter('--tools'), ''); // "" = بدون أي أداة مدمجة
-    assert.equal(valueAfter('--disallowedTools'), 'mcp__*');
-    assert.equal(valueAfter('--max-turns'), '1');
-    assert.equal(valueAfter('--output-format'), 'json');
+    assert.equal(valueAfter(argv, '--tools'), ''); // "" = بدون أي أداة مدمجة
+    assert.equal(valueAfter(argv, '--disallowedTools'), 'mcp__*');
+    assert.equal(valueAfter(argv, '--max-turns'), '1');
+    assert.equal(valueAfter(argv, '--output-format'), 'json');
     for (const flag of ['--strict-mcp-config', '--disable-slash-commands', '--no-session-persistence']) {
       assert.ok(argv.includes(flag), `ناقص: ${flag}`);
     }
@@ -83,6 +87,53 @@ describe('askClaude: العزل', () => {
     assert.deepEqual(cwdFiles, []);
     assert.notEqual(fs.realpathSync(cwd), fs.realpathSync(path.join(__dirname, '..')));
     assert.ok(fs.realpathSync(cwd).startsWith(fs.realpathSync(os.tmpdir())));
+  });
+});
+
+describe('askClaude: systemPrompt و model', () => {
+  test('ينمررون كـ --system-prompt و --model، وخيارات العزل باقية', async () => {
+    const { argv, stdin } = await echo('نص المستخدم', { systemPrompt: 'تعليمات الدور MARKER-SYS', model: 'haiku' });
+    assert.equal(valueAfter(argv, '--system-prompt'), 'تعليمات الدور MARKER-SYS');
+    assert.equal(valueAfter(argv, '--model'), 'haiku');
+    assert.equal(valueAfter(argv, '--tools'), '');
+    assert.equal(valueAfter(argv, '--max-turns'), '1');
+    assert.equal(stdin, 'نص المستخدم'); // التعليمات ما تنضاف للـ stdin
+  });
+
+  test('بدونهم: ما في --system-prompt ولا --model (يشتغل مثل قبل)', async () => {
+    const { argv } = await echo('x');
+    assert.ok(!argv.includes('--system-prompt'));
+    assert.ok(!argv.includes('--model'));
+  });
+
+  test('systemPrompt يبدأ بـ "-": ينمرر قيمة للخيار بنفس موقعه', async () => {
+    const { argv } = await echo('x', { systemPrompt: '- قاعدة أولى' });
+    assert.equal(valueAfter(argv, '--system-prompt'), '- قاعدة أولى');
+  });
+
+  test('Agent من ملف إعدادات حقيقي: instructions بالـ --system-prompt، والشكوى بالـ stdin داخل <complaint> فقط', async () => {
+    const { loadAgentConfigs, runConfiguredAgent } = require('../lib/configuredAgent');
+    const { classifier } = loadAgentConfigs(path.join(__dirname, '..', 'agents', 'config'));
+    const recordFile = path.join(FAKE_DIR, 'record.json');
+    const expected = { category: 'مالية', summary: 'خصم مكرر', priority: 'عالية', orderId: '10234' };
+    process.env.FAKE_CLAUDE_RECORD = recordFile;
+    process.env.FAKE_CLAUDE_RESULT = JSON.stringify(expected);
+    let output;
+    try {
+      output = await withMode('record', () =>
+        runConfiguredAgent(classifier, { complaint: 'الطلب 10234 انخصم مرتين MARKER-COMPLAINT' }, { askClaude }));
+    } finally {
+      delete process.env.FAKE_CLAUDE_RECORD;
+      delete process.env.FAKE_CLAUDE_RESULT;
+    }
+
+    const { argv, stdin } = JSON.parse(fs.readFileSync(recordFile, 'utf8'));
+    assert.equal(valueAfter(argv, '--system-prompt'), classifier.instructions);
+    assert.ok(!argv.includes('--model')); // الـ classifier ما يحدد model
+    assert.ok(stdin.includes('<complaint>\nالطلب 10234 انخصم مرتين MARKER-COMPLAINT\n</complaint>'));
+    assert.ok(!stdin.includes(classifier.instructions.split('\n')[0]), 'التعليمات وصلت بالـ stdin');
+    assert.ok(!argv.join(' ').includes('MARKER-COMPLAINT'), 'نص الزبون ظهر بالـ argv');
+    assert.deepEqual(output, expected);
   });
 });
 

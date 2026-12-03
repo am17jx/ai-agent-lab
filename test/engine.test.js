@@ -10,7 +10,7 @@ const path = require('node:path');
 const engine = require('../lib/engine');
 const { resolveValue, validateWorkflow } = engine;
 const { lookupOrder, validateOrderId, prepareOrderLookup, toAsciiDigits } = require('../tools/lookupOrder'); // الأداة نفسها (بدون registry)
-const { buildResponderPrompt } = require('../agents/responderPrompt'); // دالة نقية، ما تحمّل Claude
+// اختبارات الـ prompt (ومنها تقليل البيانات) صارت بـ test/agents.test.js، على ملفات الإعدادات نفسها
 const realWorkflow = require('../workflow.json'); // نختبر ملف الـ workflow الحقيقي بوكلاء وأدوات وهميين
 
 // ---------- أدوات مساعدة ----------
@@ -761,56 +761,6 @@ describe('خطوة tool في المحرك', () => {
     const t = makeTools();
     await runWorkflow(realWorkflow, complaint('الطلب 10235 تأخر'), opts(withOrder('10235').agents, t));
     assert.deepEqual(t.calls, [{ orderId: '10235' }]);
-  });
-});
-
-// ---------- prompt الـ responder ----------
-
-describe('prompt الـ responder', () => {
-  const classification = { category: 'مالية', summary: 'خصم مكرر', priority: 'عالية' };
-  const build = (order, feedback = null) => buildResponderPrompt('شكوى', classification, feedback, order);
-
-  test('طلب موجود: يدخل بالـ prompt كبيانات (الحالة وعدد مرات الخصم)، مع قاعدة بدون وعود', () => {
-    const prompt = build({ found: true, status: 'delivered', charges: 2 });
-    assert.match(prompt, /معلومات من نظام الطلبات/);
-    assert.match(prompt, /حالة الطلب: delivered/);
-    assert.match(prompt, /عدد مرات الخصم: 2/);
-    assert.match(prompt, /لا تعد باسترجاع ولا بتعويض/);
-  });
-
-  test('طلب غير موجود: يوضّح للـ responder إن الرقم ما لُقي', () => {
-    assert.match(build({ found: false }), /لم يُعثر على طلب بالرقم المذكور/);
-  });
-
-  test('بدون طلب (null): ما في قسم معلومات الطلبات أبدًا', () => {
-    assert.ok(!build(null).includes('معلومات من نظام الطلبات'));
-  });
-
-  test('رقم بصيغة غلط (invalid_id): يطلب من الزبون يتأكد من رقم الطلب', () => {
-    const prompt = build({ found: false, reason: 'invalid_id' });
-    assert.match(prompt, /صيغته غير صحيحة/);
-    assert.match(prompt, /يتأكد من رقم الطلب/);
-    assert.ok(!prompt.includes('لم يُعثر على طلب'));
-  });
-
-  test('رقم مو مذكور بالشكوى (not_mentioned): ينعامل مثل null بالضبط، بدون قسم طلبات', () => {
-    const prompt = build({ found: false, reason: 'not_mentioned' });
-    assert.ok(!prompt.includes('معلومات من نظام الطلبات'));
-    assert.equal(prompt, build(null));
-  });
-
-  test('حقول زيادة بنتيجة الأداة (لو تسرّبت) ما تنطبع بالـ prompt', () => {
-    const prompt = build({ found: true, status: 'delivered', charges: 2, customerName: 'زبون تجريبي ١', phone: '0770xxxxxxx', address: 'بغداد - الكرادة' });
-    for (const secret of ['زبون تجريبي ١', '0770xxxxxxx', 'الكرادة']) {
-      assert.ok(!prompt.includes(secret), `تسرّب للـ prompt: ${secret}`);
-    }
-  });
-
-  test('ملاحظات المراجع تبقى تشتغل مع معلومات الطلب', () => {
-    const prompt = build({ found: true, status: 'shipped', charges: 1 }, 'قصّر الرد');
-    assert.match(prompt, /ملاحظات المراجع/);
-    assert.match(prompt, /قصّر الرد/);
-    assert.match(prompt, /حالة الطلب: shipped/);
   });
 });
 
