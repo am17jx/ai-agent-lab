@@ -90,20 +90,18 @@ describe('askClaude: العزل', () => {
   });
 });
 
-describe('askClaude: systemPrompt و model', () => {
-  test('ينمررون كـ --system-prompt و --model، وخيارات العزل باقية', async () => {
-    const { argv, stdin } = await echo('نص المستخدم', { systemPrompt: 'تعليمات الدور MARKER-SYS', model: 'haiku' });
+describe('askClaude: systemPrompt', () => {
+  test('ينمرر كـ --system-prompt، وخيارات العزل باقية', async () => {
+    const { argv, stdin } = await echo('نص المستخدم', { systemPrompt: 'تعليمات الدور MARKER-SYS' });
     assert.equal(valueAfter(argv, '--system-prompt'), 'تعليمات الدور MARKER-SYS');
-    assert.equal(valueAfter(argv, '--model'), 'haiku');
     assert.equal(valueAfter(argv, '--tools'), '');
     assert.equal(valueAfter(argv, '--max-turns'), '1');
     assert.equal(stdin, 'نص المستخدم'); // التعليمات ما تنضاف للـ stdin
   });
 
-  test('بدونهم: ما في --system-prompt ولا --model (يشتغل مثل قبل)', async () => {
+  test('بدونه: ما في --system-prompt (يشتغل مثل قبل)', async () => {
     const { argv } = await echo('x');
     assert.ok(!argv.includes('--system-prompt'));
-    assert.ok(!argv.includes('--model'));
   });
 
   test('systemPrompt يبدأ بـ "-": ينمرر قيمة للخيار بنفس موقعه', async () => {
@@ -112,8 +110,8 @@ describe('askClaude: systemPrompt و model', () => {
   });
 
   test('Agent من ملف إعدادات حقيقي: instructions بالـ --system-prompt، والشكوى بالـ stdin داخل <complaint> فقط', async () => {
-    const { loadAgentConfigs, runConfiguredAgent } = require('../lib/configuredAgent');
-    const { classifier } = loadAgentConfigs(path.join(__dirname, '..', 'agents', 'config'));
+    const { runConfiguredAgent } = require('../lib/configuredAgent');
+    const classifier = require('../agents/config/classifier.json');
     const recordFile = path.join(FAKE_DIR, 'record.json');
     const expected = { category: 'مالية', summary: 'خصم مكرر', priority: 'عالية', orderId: '10234' };
     process.env.FAKE_CLAUDE_RECORD = recordFile;
@@ -129,7 +127,6 @@ describe('askClaude: systemPrompt و model', () => {
 
     const { argv, stdin } = JSON.parse(fs.readFileSync(recordFile, 'utf8'));
     assert.equal(valueAfter(argv, '--system-prompt'), classifier.instructions);
-    assert.ok(!argv.includes('--model')); // الـ classifier ما يحدد model
     assert.ok(stdin.includes('<complaint>\nالطلب 10234 انخصم مرتين MARKER-COMPLAINT\n</complaint>'));
     assert.ok(!stdin.includes(classifier.instructions.split('\n')[0]), 'التعليمات وصلت بالـ stdin');
     assert.ok(!argv.join(' ').includes('MARKER-COMPLAINT'), 'نص الزبون ظهر بالـ argv');

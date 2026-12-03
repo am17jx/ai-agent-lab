@@ -1,7 +1,8 @@
 {
   "name": "ai-agent-lab",
   "version": "1.0.0",
-  "description": "",
+  "private": true,
+  "description": "مشروع تعليمي: محرك workflows من JSON لوكلاء Claude، مع أدوات وموافقة بشرية",
   "main": "index.js",
   "scripts": {
     "test": "node --test --test-timeout=10000 --test-force-exit"
@@ -9,8 +10,5 @@
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "type": "commonjs",
-  "dependencies": {
-    "dotenv": "^18.0.10"
-  }
+  "type": "commonjs"
 }

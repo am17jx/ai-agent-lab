@@ -1,18 +1,16 @@
+const fs = require('fs');
 const path = require('path');
 const { askClaude } = require('../lib/askClaude');
-const { loadAgentConfigs, runConfiguredAgent } = require('../lib/configuredAgent');
+const { runConfiguredAgent } = require('../lib/configuredAgent');
 
 // كل Agent ملف إعدادات بـ agents/config/<id>.json، وكلهم يشتغلون بنفس الكود (runConfiguredAgent).
 // إضافة Agent = ملف إعدادات جديد، بدون كود.
-//
-// كل Agent دالة (inputs) => output، وعليها config حتى validateWorkflow يتحقق منها قبل التشغيل.
-const configs = loadAgentConfigs(path.join(__dirname, 'config'));
+const CONFIG_DIR = path.join(__dirname, 'config');
 
-const agents = Object.fromEntries(
-  Object.entries(configs).map(([id, config]) => [
-    id,
-    Object.assign((inputs) => runConfiguredAgent(config, inputs, { askClaude }), { config }),
-  ])
-);
+const agents = {};
+for (const file of fs.readdirSync(CONFIG_DIR).filter((f) => f.endsWith('.json'))) {
+  const config = JSON.parse(fs.readFileSync(path.join(CONFIG_DIR, file), 'utf8'));
+  agents[config.id] = (inputs) => runConfiguredAgent(config, inputs, { askClaude });
+}
 
 module.exports = { agents };

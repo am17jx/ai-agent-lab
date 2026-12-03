@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 
-// بيانات تجريبية (وهمية) وليست نظام الطلبات الحقيقي: راجع TODO.md
+// بيانات تجريبية (وهمية) وليست نظام طلبات حقيقي: راجع "خارج النطاق" في README.md
 const DEFAULT_DATA_FILE = path.join(__dirname, '..', 'data', 'orders.json');
 
 // الصيغة المقبولة (بعد تحويل الأرقام): أرقام إنجليزية فقط، وطولها من 5 إلى 10
