@@ -201,12 +201,22 @@ function TeamChat({ messages, lead, members, maxTurns, files, skippedFiles, runn
     return { label: messages.some((m) => m.from === id) ? 'اشتغل' : 'ينتظر', style: 'text-ink-subtle' };
   }
   const roster = [{ id: lead, role: 'يسوي الأدوار ويقرر منو يشتغل بكل جولة' }, ...members];
+  const turnAt = (index: number) => messages.slice(0, index + 1).filter((m) => m.from === lead || m.from === 'system').length;
 
   return (
     <div className="space-y-4">
-      <p className="text-[13px] text-ink-subtle">
-        {members.length === 0 && running ? 'القائد يسوي أدوار الفريق' : `الجولة ${turn} من ${maxTurns}`} · الفريق ما ينفّذ كود
-      </p>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <p className="text-[13px] text-ink-muted">
+          {members.length === 0 && running ? (
+            'القائد يسوي أدوار الفريق'
+          ) : (
+            <>
+              الجولة <span className="font-display text-base text-white">{turn}</span> من <span className="font-display">{maxTurns}</span>
+            </>
+          )}
+        </p>
+        <p className="text-xs text-ink-subtle">الفريق يكتب الكود ويحلله، وما ينفّذه.</p>
+      </div>
 
       {files.length > 0 && (
         // المحتوى نفسه بـ «المدخل (input)» تحت
@@ -245,8 +255,20 @@ function TeamChat({ messages, lead, members, maxTurns, files, skippedFiles, runn
       </ul>
 
       <ol className="flex flex-col gap-2.5" aria-label="محادثة الفريق">
-        {messages.map((m, i) =>
-          m.from === 'system' ? (
+        {messages.map((m, i) => [
+          // كل قرار من القائد (أو ملاحظة على قرار غلط) يبدأ جولة جديدة: خط برقمها
+          (m.from === lead || m.from === 'system') && <TurnMarker key={`turn-${i}`} n={turnAt(i)} />,
+          m.from === lead && m.to === 'done' ? (
+            // آخر قرار: النتيجة النهائية، بطاقة كاملة مو فقاعة
+            <li key={i} className="animate-screen rounded-2xl border border-neon-rose/45 bg-rose-night p-4 sm:p-5">
+              <div className="mb-2 flex items-center gap-2">
+                <Avatar id={lead} color={colorOf(lead)} />
+                <span className="text-sm font-semibold text-rose-light">النتيجة</span>
+                <code dir="ltr" className="font-mono text-xs text-ink-subtle">{lead}</code>
+              </div>
+              <BidiText text={m.text} className="text-[15px] leading-[1.9] text-ink" />
+            </li>
+          ) : m.from === 'system' ? (
             // ملاحظة من المنصة (مثل next غير مسموح): بالنص، مو من أحد
             <li key={i} className="animate-screen rounded-xl border border-dashed border-line-bold px-3.5 py-2 text-center text-xs text-ink-subtle">
               {m.text}
@@ -263,12 +285,11 @@ function TeamChat({ messages, lead, members, maxTurns, files, skippedFiles, runn
                   <code dir="ltr" className="font-mono text-[13px]">{m.from}</code>
                   {m.from === lead && <code dir="ltr" className="font-mono text-xs text-rose-light">→ {m.to}</code>}
                 </div>
-                {/* plaintext: كل سطر ياخذ اتجاهه، فسطر الكود يبقى من اليسار لليمين جوه شرح عربي */}
-                <p className="whitespace-pre-wrap break-words text-sm leading-[1.8] text-ink-muted [unicode-bidi:plaintext]">{m.text}</p>
+                <BidiText text={m.text} className="text-sm leading-[1.8] text-ink-muted" />
               </div>
             </li>
           ),
-        )}
+        ])}
       </ol>
 
       {busy && (
@@ -283,6 +304,36 @@ function TeamChat({ messages, lead, members, maxTurns, files, skippedFiles, runn
         </p>
       )}
     </div>
+  );
+}
+
+// نص عربي بيه كود: السطر اللي بيه عربي من اليمين، والسطر اللي ما بيه عربي (غالبًا كود أو اسم ملف)
+// من اليسار وبخط monospace. حتى الجملة اللي تبدأ باسم ملف (مثل "count.js صار...") تبقى من اليمين
+const ARABIC = /[\u0600-\u06FF]/;
+function BidiText({ text, className }: { text: string; className: string }) {
+  return (
+    <div className={`whitespace-pre-wrap break-words ${className}`}>
+      {text.split('\n').map((line, i) =>
+        ARABIC.test(line) || line.trim() === '' ? (
+          <p key={i} dir="rtl">{line || '\u00a0'}</p>
+        ) : (
+          <p key={i} dir="ltr" className="font-mono text-[0.9em]">{line}</p>
+        ),
+      )}
+    </div>
+  );
+}
+
+// بداية جولة بالمحادثة: خط رفيع ورقمها بالنص
+function TurnMarker({ n }: { n: number }) {
+  return (
+    <li className="flex items-center gap-3 pt-1.5 text-[11px] text-ink-subtle">
+      <span aria-hidden className="h-px flex-1 bg-line" />
+      <span>
+        الجولة <span className="font-display">{n}</span>
+      </span>
+      <span aria-hidden className="h-px flex-1 bg-line" />
+    </li>
   );
 }
 

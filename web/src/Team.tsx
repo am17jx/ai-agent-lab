@@ -1,6 +1,6 @@
-import { useState, type ChangeEvent, type FormEvent } from 'react';
+import { useState, type DragEvent, type FormEvent, type ReactNode } from 'react';
 import { startTeam, type TeamFile } from './api';
-import { ErrorMessage, ScreenTitle, card, choice, dashedButton, field, iconButton, labelText, primaryButton } from './ui';
+import { ErrorMessage, ScreenTitle, field, primaryButton } from './ui';
 
 // نفس حدود السيرفر (lib/team.js و lib/teamFiles.js)
 const SIZES = [1, 2, 3, 4, 5];
@@ -10,23 +10,23 @@ const MAX_FILE_CHARS = 50_000;
 const MAX_TOTAL_CHARS = 150_000;
 
 const formatChars = (n: number) => `${n.toLocaleString('ar')} حرف`;
+const membersLabel = (n: number) => (n === 1 ? 'عضو واحد' : n === 2 ? 'عضوين' : `${n} أعضاء`);
 
-// الفريق: تكتب شنو تريد وتختار كم عضو، وتضيف ملفات أو رابط GitHub يشتغل عليها. التنفيذ يفتح مباشرة
+// الفريق: شنو تريد، ومنو بالفريق، وشنو يشتغل عليه. التنفيذ يفتح مباشرة
 export default function Team({ onCreated }: { onCreated: (runId: string) => void }) {
   const [goal, setGoal] = useState('');
   const [size, setSize] = useState(3);
   const [files, setFiles] = useState<TeamFile[]>([]);
   const [github, setGithub] = useState('');
   const [fileErrors, setFileErrors] = useState<string[]>([]);
+  const [dragging, setDragging] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const totalChars = files.reduce((sum, f) => sum + f.content.length, 0);
 
   // الملفات تنقرا بالمتصفح كنص، ونفس فحوصات السيرفر قبل ما تنضاف
-  async function addFiles(event: ChangeEvent<HTMLInputElement>) {
-    const picked = [...(event.target.files ?? [])];
-    event.target.value = ''; // حتى نفس الملف ينختار مرة ثانية بعد ما ينشال
+  async function addFiles(picked: File[]) {
     const added: TeamFile[] = [];
     const problems: string[] = [];
     let total = totalChars;
@@ -43,6 +43,12 @@ export default function Team({ onCreated }: { onCreated: (runId: string) => void
     }
     setFiles((prev) => [...prev, ...added]);
     setFileErrors(problems);
+  }
+
+  function drop(event: DragEvent) {
+    event.preventDefault();
+    setDragging(false);
+    addFiles([...event.dataTransfer.files]);
   }
 
   async function submit(event: FormEvent) {
@@ -64,85 +70,198 @@ export default function Team({ onCreated }: { onCreated: (runId: string) => void
         اكتب شنو تريد واختار كم عضو. القائد يسوي دور لكل عضو، ويوزع عليهم الشغل لحد ما يخلص.
       </ScreenTitle>
 
-      <form onSubmit={submit} className={`${card} flex flex-col gap-5`}>
-        <div className="space-y-1.5">
-          <label htmlFor="team-goal" className={labelText}>شنو تريد؟</label>
+      {/* بطاقة وحدة بثلاث أسئلة: شنو تريد، منو بالفريق، شنو يشتغل عليه */}
+      <form onSubmit={submit} className="divide-y divide-line rounded-[20px] border border-line bg-card">
+        <Part title="شنو تريد؟" htmlFor="team-goal">
           {/* dir="auto": الكود ورسائل الخطأ تنكتب من اليسار */}
-          <textarea id="team-goal" dir="auto" rows={5} value={goal} onChange={(e) => setGoal(e.target.value)} className={`${field} resize-y`} />
-        </div>
+          <textarea
+            id="team-goal"
+            dir="auto"
+            rows={4}
+            value={goal}
+            onChange={(e) => setGoal(e.target.value)}
+            placeholder="مثلًا: صلّح الدالة حتى ترجع 0 للنص الفارغ، واكتب حالات اختبار إلها"
+            className={`${field} resize-y text-[15px]`}
+          />
+        </Part>
 
-        <div className="space-y-1.5">
-          <p id="team-size" className={labelText}>عدد الأعضاء</p>
-          <div role="group" aria-labelledby="team-size" className="flex w-fit gap-1 rounded-[14px] border border-line bg-jet p-1">
-            {SIZES.map((n) => (
-              <button key={n} type="button" onClick={() => setSize(n)} aria-pressed={n === size} className={`min-w-11 ${choice(n === size)}`}>
-                {n}
-              </button>
-            ))}
-          </div>
-          <p className="text-xs text-ink-subtle">
-            القائد مو منهم. أقصى شي {MAX_TURNS} جولات، وكل جولة استدعاء أو اثنين لـ Claude: أبطأ وأكلف من workflow عادي. والفريق ما ينفّذ كود، بس يكتبه ويحلله.
+        <Part title="منو بالفريق؟">
+          <Seats size={size} onChange={setSize} />
+          <p className="text-[13px] leading-6 text-ink-muted">
+            الأعضاء <span className="font-display text-base text-white">{size}</span>، والقائد يسمّي دور كل واحد لما يبدأ الشغل.
           </p>
-        </div>
+        </Part>
 
-        <div className="space-y-2">
-          <p className={labelText}>الملفات (اختياري)</p>
-          {files.length > 0 && (
-            <ul className="space-y-1.5" aria-label="الملفات المختارة">
-              {files.map((f, i) => (
-                <li key={`${f.name}-${i}`} className="flex items-center gap-3 rounded-xl border border-line bg-raised px-3.5 py-2">
-                  <code dir="ltr" className="min-w-0 flex-1 truncate text-right font-mono text-[13px]">{f.name}</code>
-                  <span className="shrink-0 text-xs text-ink-subtle">{formatChars(f.content.length)}</span>
-                  <button
-                    type="button"
-                    onClick={() => setFiles((prev) => prev.filter((_, j) => j !== i))}
-                    aria-label={`شيل ${f.name}`}
-                    className={`${iconButton} size-8 shrink-0 text-danger`}
-                  >
-                    ✕
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          {/* زر الاختيار label للـ input المخفي، فيشتغل بالكيبورد من الـ input نفسه */}
-          <label className={`inline-block cursor-pointer border-line-bold text-ink-subtle hover:text-ink has-focus-visible:outline-2 has-focus-visible:outline-sky ${dashedButton}`}>
-            + أضف ملفات
-            <input type="file" multiple onChange={addFiles} className="sr-only" />
-          </label>
+        <Part title="شنو يشتغل عليه؟" note="اختياري">
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={drop}
+            className={`rounded-2xl border border-dashed px-4 py-4 transition-colors ${
+              dragging ? 'border-sky bg-cerulean/10' : 'border-line-bold'
+            }`}
+          >
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <FileGlyph />
+              <p className="text-sm text-ink-muted">
+                اسحب ملفات هنا، أو{' '}
+                {/* الـ label للـ input المخفي: الكيبورد يوصل للـ input، والإطار يبين على الكلمة */}
+                <label className="cursor-pointer text-sky underline decoration-sky/40 underline-offset-4 hover:decoration-sky has-focus-visible:outline-2 has-focus-visible:outline-sky">
+                  اختارها
+                  <input
+                    type="file"
+                    multiple
+                    onChange={(e) => {
+                      addFiles([...(e.target.files ?? [])]);
+                      e.target.value = ''; // حتى نفس الملف ينختار مرة ثانية بعد ما ينشال
+                    }}
+                    className="sr-only"
+                  />
+                </label>
+              </p>
+              <p className="text-xs text-ink-subtle sm:ms-auto">
+                نص أو كود، لحد {MAX_FILES} ملف و{formatChars(MAX_TOTAL_CHARS)}
+              </p>
+            </div>
+
+            {files.length > 0 && (
+              <ul className="mt-3.5 flex flex-wrap gap-2" aria-label="الملفات المختارة">
+                {files.map((f, i) => (
+                  <li key={`${f.name}-${i}`} className="flex max-w-full items-center gap-2 rounded-lg border border-line-strong bg-raised py-1 ps-3 pe-1">
+                    <code dir="ltr" className="truncate font-mono text-[13px]">{f.name}</code>
+                    <span className="shrink-0 text-[11px] text-ink-subtle">{formatChars(f.content.length)}</span>
+                    <button
+                      type="button"
+                      onClick={() => setFiles((prev) => prev.filter((_, j) => j !== i))}
+                      aria-label={`شيل ${f.name}`}
+                      className="flex size-6 shrink-0 items-center justify-center rounded-md text-xs text-ink-subtle transition-colors hover:bg-danger/15 hover:text-danger"
+                    >
+                      ✕
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
           {fileErrors.length > 0 && (
             <ul role="alert" className="space-y-0.5 text-xs text-danger">
               {fileErrors.map((p) => <li key={p} dir="auto">✕ {p}</li>)}
             </ul>
           )}
-          <p className="text-xs text-ink-subtle">
-            ملفات نص أو كود: أقصى شي {MAX_FILES} ملف، و{formatChars(MAX_FILE_CHARS)} للملف، و{formatChars(MAX_TOTAL_CHARS)} للكل. محتواها يروح لكل عضو بكل مهمة.
-          </p>
-        </div>
 
-        <div className="space-y-1.5">
-          <label htmlFor="team-github" className={labelText}>رابط GitHub (اختياري)</label>
-          <input
-            id="team-github"
-            dir="ltr"
-            type="text"
-            inputMode="url"
-            value={github}
-            onChange={(e) => setGithub(e.target.value)}
-            placeholder="https://github.com/owner/repo"
-            className={`${field} text-left font-mono`}
-          />
-          <p className="text-xs text-ink-subtle">
-            ريبو عام بس: رابط ملف، أو مجلد، أو الريبو كله (ياخذ ملفات النص لحد الحد، بعد الملفات المرفوعة). قراءة بس: ما ينرفع أي تعديل.
-          </p>
-        </div>
+          <div className="space-y-1.5">
+            <label htmlFor="team-github" className="block text-[13px] text-ink-muted">رابط GitHub</label>
+            <div dir="ltr" className="relative">
+              <GithubGlyph />
+              <input
+                id="team-github"
+                type="text"
+                inputMode="url"
+                value={github}
+                onChange={(e) => setGithub(e.target.value)}
+                placeholder="https://github.com/owner/repo"
+                className={`${field} ps-10 font-mono text-[13px]`}
+              />
+            </div>
+            <p className="text-xs leading-5 text-ink-subtle">
+              ريبو عام: رابط ملف أو مجلد أو الريبو كله. ينقرا بس، وما ينرفع عليه أي تعديل.
+            </p>
+          </div>
+        </Part>
 
-        <p className="text-xs text-rose-light">لا تلصقوا ولا ترفعوا مفاتيح أو كلمات سر: النص والملفات تروح لـ Claude وتنحفظ بـ runs/.</p>
-        {error && <ErrorMessage message={error} />}
-        <button type="submit" disabled={sending || !goal.trim()} className={`self-start ${primaryButton}`}>
-          {sending ? (github.trim() ? 'جاري قراءة GitHub…' : 'جاري الإرسال…') : '▶ شغّل الفريق'}
-        </button>
+        <div className="space-y-4 px-5 py-5 sm:px-6">
+          {error && <ErrorMessage message={error} />}
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+            <button type="submit" disabled={sending || !goal.trim()} className={primaryButton}>
+              {sending ? (github.trim() ? 'جاري قراءة GitHub…' : 'جاري الإرسال…') : '▶ شغّل الفريق'}
+            </button>
+            <div className="min-w-0 flex-[1_1_260px] space-y-0.5 text-xs leading-5">
+              <p className="text-ink-subtle">أقصى شي {MAX_TURNS} جولات، وكل جولة تكلّف استدعاء أو اثنين لـ Claude. الفريق يكتب الكود ويحلله، وما ينفّذه.</p>
+              <p className="text-rose-light">لا تحطون مفاتيح أو كلمات سر: النص والملفات تروح لـ Claude وتنحفظ بـ runs/.</p>
+            </div>
+          </div>
+        </div>
       </form>
     </>
   );
 }
+
+// جزء من النموذج: عنوانه سؤال، وتحته الحقول
+function Part({ title, note, htmlFor, children }: { title: string; note?: string; htmlFor?: string; children: ReactNode }) {
+  const heading = (
+    <>
+      {title}
+      {note && <span className="ms-2 text-xs font-normal text-ink-subtle">{note}</span>}
+    </>
+  );
+  return (
+    <section className="space-y-3.5 px-5 py-5 sm:px-6">
+      {htmlFor ? (
+        <label htmlFor={htmlFor} className="block text-[15px] font-semibold">{heading}</label>
+      ) : (
+        <h2 className="text-[15px] font-semibold">{heading}</h2>
+      )}
+      {children}
+    </section>
+  );
+}
+
+// اختيار العدد كمقاعد: القائد وردي ثابت، وبعده خمس مقاعد، والمختارة تتعبى أزرق
+function Seats({ size, onChange }: { size: number; onChange: (n: number) => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2.5">
+      <span className="flex items-center gap-2">
+        <span aria-hidden className="flex size-12 shrink-0 items-center justify-center rounded-full bg-neon-rose text-base font-bold text-jet shadow-[0_0_0_5px_color-mix(in_srgb,var(--color-neon-rose)_14%,transparent)]">
+          L
+        </span>
+        <span className="text-[13px] font-semibold text-rose-light">القائد</span>
+      </span>
+      <span aria-hidden className="hidden h-px w-5 bg-line-bold sm:block" />
+      <div role="group" aria-label="عدد الأعضاء" className="flex flex-wrap gap-2.5">
+        {SIZES.map((n) => {
+          const filled = n <= size;
+          return (
+            <button
+              key={n}
+              type="button"
+              onClick={() => onChange(n)}
+              aria-pressed={n === size}
+              aria-label={membersLabel(n)}
+              className={`flex size-12 items-center justify-center rounded-full border-2 transition-[background-color,border-color,color,transform] duration-200 active:scale-95 ${
+                filled
+                  ? 'border-cerulean bg-cerulean/25 text-sky-light'
+                  : 'border-dashed border-line-bold text-ink-subtle hover:border-sky hover:text-sky'
+              }`}
+            >
+              {filled ? <PersonGlyph /> : <span aria-hidden className="text-lg leading-none">+</span>}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+const PersonGlyph = () => (
+  <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="currentColor">
+    <circle cx="10" cy="6.5" r="3.5" />
+    <path d="M3.5 17c.6-3.4 3.3-5.5 6.5-5.5s5.9 2.1 6.5 5.5z" />
+  </svg>
+);
+
+const FileGlyph = () => (
+  <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" className="shrink-0 stroke-sky" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+    <path d="M14 3v5h5M12 17v-6m-3 3 3-3 3 3" />
+  </svg>
+);
+
+// شعار GitHub داخل الحقل، من اليسار لأن الرابط ينكتب من اليسار
+const GithubGlyph = () => (
+  <svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true" className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 fill-ink-subtle">
+    <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z" />
+  </svg>
+);

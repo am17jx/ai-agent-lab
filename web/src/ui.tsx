@@ -145,8 +145,10 @@ export function CodeBlock({ code }: { code: string }) {
 export function FieldValue({ name, value }: { name: string; value: unknown }) {
   const text = typeof value === 'string' ? value : JSON.stringify(value, null, 2);
   if (name === 'code') return <CodeBlock code={text} />;
-  // الرقم (مثل عدد أعضاء الفريق) ما بيه حروف، فـ dir="auto" يخليه من اليسار: ياخذ اتجاه الصفحة
-  return <p dir={typeof value === 'number' ? undefined : 'auto'} className="whitespace-pre-wrap break-words text-sm leading-7 text-ink">{text}</p>;
+  // سطر واحد (رقم، أو رابط، أو جملة): تحت عنوانه من اليمين، و bdi يخلي اتجاهه صح من داخل.
+  // أكثر من سطر (مثل كود بـ context): dir="auto" حتى الكود يبقى من اليسار
+  if (!text.includes('\n')) return <p className="break-words text-sm leading-7 text-ink"><bdi>{text}</bdi></p>;
+  return <p dir="auto" className="whitespace-pre-wrap break-words text-sm leading-7 text-ink">{text}</p>;
 }
 
 // شريط skeleton بلمعة، بدل نص "جاري التحميل"
