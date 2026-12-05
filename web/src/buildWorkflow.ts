@@ -122,3 +122,40 @@ export function builderProblems(state: BuilderState): string[] {
   });
   return problems;
 }
+
+// نفس القيمة بغض النظر عن ترتيب المفاتيح
+function sameJson(a: unknown, b: unknown): boolean {
+  const sorted = (v: unknown): unknown =>
+    Array.isArray(v) ? v.map(sorted)
+    : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).sort(([x], [y]) => x.localeCompare(y)).map(([k, x]) => [k, sorted(x)]))
+    : v;
+  return JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
+}
+
+// العكس: ملف workflow ← حالة شاشة البناء، حتى يتعدل بنفس الشاشة.
+// null إذا الشاشة ما تقدر تمثّله (شروط أو حلقات أو Handoff أو أدوات): نتأكد إن إعادة بنائه تطلع نفس الملف بالضبط
+export function toBuilderState(def: BuiltWorkflow): BuilderState | null {
+  const last = def.steps[def.steps.length - 1];
+  const approval = last?.type === 'human_approval';
+  const state: BuilderState = {
+    id: def.id,
+    name: def.name,
+    description: def.description,
+    inputs: Object.entries(def.inputs).map(([name, spec]) => ({
+      name,
+      label: spec.label,
+      type: spec.type,
+      required: spec.required === true,
+      options: spec.options?.join('، ') ?? '',
+    })),
+    steps: (approval ? def.steps.slice(0, -1) : def.steps).map((step) => ({
+      agent: String(step.agent),
+      // "{{input.x?}}" ← "input.x"، و null ← «بدون»
+      sources: Object.fromEntries(
+        Object.entries(step.inputs ?? {}).map(([name, value]) => [name, value === null ? NONE : String(value).replace(/^\{\{|\??\}\}$/g, '')])
+      ),
+    })),
+    approval,
+  };
+  return sameJson(buildWorkflow(state), def) ? state : null;
+}

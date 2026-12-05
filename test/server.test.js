@@ -302,7 +302,8 @@ test('POST /api/agents: إعدادات غلط ترجع 400 برسالة واضح
     [{ ...newAgent('a'), prompt: '{{inputs.text}} {{inputs.lang}} {{inputs.extra}}' }, 'قالب الرسالة يستخدم {{inputs.extra}}، بس extra مو من المدخلات'],
     [{ ...newAgent('a'), output: { summary: { type: 'number' } } }, 'حقل المخرج summary: type لازم يكون string أو boolean'],
     [{ ...newAgent('a'), output: { '': { type: 'string' } } }, 'فيه حقل مخرج ما إله اسم'],
-    [{ ...newAgent('a'), tools: [] }, 'حقل غير معروف: tools (المسموح: id، description، active، instructions، prompt، inputs، output)'],
+    [{ ...newAgent('a'), tools: [] }, 'حقل غير معروف: tools (المسموح: id، description، active، model، instructions، prompt، inputs، output)'],
+    [{ ...newAgent('a'), model: '--tools' }, 'model لازم يكون اسم مودل، مثل opus أو sonnet'],
   ];
   for (const [config, message] of cases) {
     const res = await request(base, 'POST', '/api/agents', config);
@@ -366,4 +367,49 @@ test('POST /api/agents/:id/test: يشغّل الـ Agent بـ askClaude وهمي
   assert.equal(missing.body.error, 'المدخل مطلوب: complaint');
   assert.equal((await request(base, 'POST', '/api/agents/nobody/test', { inputs: {} })).status, 404);
   assert.equal(calls.length, 1);
+});
+
+// ---------- تعديل وحذف الـ workflow ----------
+
+test('PUT /api/workflows/:id: يعدّل الموجود بنفس الفحص، والغلط 400 والملف ما يتغير، والـ id ما يتغير', async () => {
+  const { base, workflowsDir } = await startWithWorkflowsDir();
+  await request(base, 'POST', '/api/workflows', newWorkflow('plan'));
+  const edited = { ...newWorkflow('plan'), name: 'اسم جديد' };
+  const res = await request(base, 'PUT', '/api/workflows/plan', edited);
+  assert.equal(res.status, 200);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(workflowsDir, 'plan.json'), 'utf8')), edited);
+
+  const bad = await request(base, 'PUT', '/api/workflows/plan', { ...edited, steps: [{ id: 'x', agent: 'nobody' }] });
+  assert.equal(bad.status, 400);
+  assert.deepEqual(bad.body.errors, ['الخطوة "x": الوكيل غير موجود في السجل: nobody']);
+  const renamed = await request(base, 'PUT', '/api/workflows/plan', { ...edited, id: 'other' });
+  assert.equal(renamed.status, 400);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(workflowsDir, 'plan.json'), 'utf8')), edited);
+  assert.deepEqual(fs.readdirSync(workflowsDir).sort(), ['complaint.json', 'plan.json']);
+});
+
+test('PUT /api/workflows/:id: غير موجود يرجع 404، وما ينكتب ملف', async () => {
+  const { base, workflowsDir } = await startWithWorkflowsDir();
+  for (const id of ['nobody', '..%2Fevil']) {
+    const res = await request(base, 'PUT', `/api/workflows/${id}`, newWorkflow(decodeURIComponent(id)));
+    assert.equal(res.status, 404, id);
+  }
+  assert.deepEqual(fs.readdirSync(workflowsDir), ['complaint.json']);
+});
+
+test('DELETE /api/workflows/:id: يحذف الملف، والتنفيذ القديم يبقى ويكمل بعد الموافقة', async () => {
+  const { base, workflowsDir } = await startWithWorkflowsDir();
+  const { body } = await runComplaint(base, 'انسحب المبلغ مرتين');
+  await waitForStatus(base, body.runId, 'waiting_approval');
+
+  const res = await request(base, 'DELETE', '/api/workflows/complaint');
+  assert.equal(res.status, 200);
+  assert.deepEqual(fs.readdirSync(workflowsDir), []);
+  assert.deepEqual((await request(base, 'GET', '/api/workflows')).body, []);
+  assert.equal((await request(base, 'DELETE', '/api/workflows/complaint')).status, 404);
+  assert.equal((await request(base, 'DELETE', '/api/workflows/..%2Fserver')).status, 404);
+
+  const run = await request(base, 'GET', `/api/runs/${body.runId}`);
+  const decided = await request(base, 'POST', `/api/runs/${body.runId}/decision`, { decision: 'approve', hash: run.body.pendingApproval.hash });
+  assert.equal(decided.body.status, 'completed');
 });

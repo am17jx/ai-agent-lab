@@ -47,6 +47,7 @@ export interface AgentConfig {
   id: string;
   description: string;
   active?: boolean; // ما فيه حذف: بدله false
+  model?: string; // مثل opus أو sonnet. بدونه: المودل الافتراضي بإعدادات Claude Code
   instructions: string;
   prompt: string;
   inputs: Record<string, { required: boolean }>;
@@ -121,6 +122,9 @@ export const createRun = (workflowId: string, inputs: Record<string, string>) =>
 
 // تعريف جديد من شاشة البناء. 400 مع قائمة الأخطاء، أو 409 إذا الـ id موجود
 export const createWorkflow = (def: unknown) => postJson<{ id: string }>('/api/workflows', def);
+// تعديل بنفس الفحص (والـ id ما يتغير)، وحذف. التنفيذات القديمة ما تتأثر بالحذف
+export const updateWorkflow = (id: string, def: unknown) => sendJson<{ id: string }>('PUT', `/api/workflows/${id}`, def);
+export const deleteWorkflow = (id: string) => request<{ id: string }>(`/api/workflows/${id}`, { method: 'DELETE' });
 
 // Agent جديد أو تعديل موجود. الخطأ (400 أو 409) رسالته من السيرفر
 export const createAgent = (config: AgentConfig) => postJson<{ id: string }>('/api/agents', config);

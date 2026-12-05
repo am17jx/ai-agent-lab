@@ -4,7 +4,7 @@
 const express = require('express');
 const { runWorkflow, resumeRun, pendingApproval, loadRegistries } = require('./lib/engine');
 const { loadRun, listRuns } = require('./lib/runLogger');
-const { loadWorkflow, listWorkflows, saveWorkflow } = require('./lib/workflows');
+const { loadWorkflow, listWorkflows, saveWorkflow, deleteWorkflow } = require('./lib/workflows');
 const { loadAgentConfig, listAgentConfigs, saveAgentConfig } = require('./agents/registry');
 const { runConfiguredAgent } = require('./lib/configuredAgent');
 const { currentUser } = require('./lib/approval');
@@ -121,6 +121,23 @@ function createApp(engineOptions = {}) {
   // التعريف كامل (مع الخطوات)
   app.get('/api/workflows/:id', (req, res) => {
     res.json(loadWorkflow(req.params.id, workflowsDir));
+  });
+
+  // تعديل: نفس فحص الإنشاء. 404 إذا مو موجود، والـ id ما يتغير
+  app.put('/api/workflows/:id', (req, res) => {
+    const def = req.body;
+    loadWorkflow(req.params.id, workflowsDir);
+    if (def?.id !== req.params.id) {
+      throw invalid('INVALID_WORKFLOW', `الـ id ما يتغير بالتعديل: لازم يبقى "${req.params.id}"`);
+    }
+    saveWorkflow(def, loadRegistries(def, engineOptions), workflowsDir, { create: false });
+    res.json({ id: def.id });
+  });
+
+  // حذف الملف. التنفيذات القديمة تبقى، لأن كل تنفيذ محفوظ وياه نسخة من الـ workflow
+  app.delete('/api/workflows/:id', (req, res) => {
+    deleteWorkflow(req.params.id, workflowsDir);
+    res.json({ id: req.params.id });
   });
 
   app.post('/api/workflows/:id/runs', async (req, res) => {

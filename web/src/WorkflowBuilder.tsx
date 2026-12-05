@@ -1,21 +1,22 @@
 import { useState } from 'react';
-import { createWorkflow, type AgentInfo } from './api';
+import { createWorkflow, updateWorkflow, type AgentInfo } from './api';
 import { NONE, buildWorkflow, builderProblems, sourceOk, type BuilderInput, type BuilderState } from './buildWorkflow';
 import { loadedOnce, usePolling } from './usePolling';
 import {
   LoadingLabel, ScreenTitle, Section, Skeleton, TextField, card, cardTitle, dashedButton, field, iconButton, labelText, linkButton, primaryButton,
 } from './ui';
 
-type Props = { onBack: () => void; onSaved: () => void };
+// initial: workflow موجود ينفتح للتعديل (من toBuilderState)، وإلا جديد
+type Props = { initial?: BuilderState; onBack: () => void; onSaved: () => void };
 
 const EMPTY: BuilderState = { id: '', name: '', description: '', inputs: [], steps: [], approval: true };
 const NEW_INPUT: BuilderInput = { name: '', label: '', type: 'text', required: true, options: '' };
 
 
 // شاشة بناء workflow: تسلسل مستقيم من Agents، وكل مدخل يختار مصدره. المعاينة تعرض الـ JSON اللي ينحفظ
-export default function WorkflowBuilder({ onBack, onSaved }: Props) {
+export default function WorkflowBuilder({ initial, onBack, onSaved }: Props) {
   const { data: agents, error: agentsError } = usePolling<AgentInfo[]>('/api/agents', loadedOnce);
-  const [state, setState] = useState<BuilderState>(EMPTY);
+  const [state, setState] = useState<BuilderState>(initial ?? EMPTY);
   const [errors, setErrors] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
 
@@ -62,7 +63,7 @@ export default function WorkflowBuilder({ onBack, onSaved }: Props) {
     setSaving(true);
     setErrors([]);
     try {
-      await createWorkflow(def);
+      await (initial ? updateWorkflow(initial.id, def) : createWorkflow(def));
       onSaved();
     } catch (err) {
       const list = (err as { errors?: string[] }).errors;
@@ -75,7 +76,7 @@ export default function WorkflowBuilder({ onBack, onSaved }: Props) {
     <>
       <div>
         <button onClick={onBack} className={`mb-2 ${linkButton}`}>→ الـ Workflows</button>
-        <ScreenTitle title="Workflow جديد">
+        <ScreenTitle title={initial ? `تعديل ${initial.name}` : 'Workflow جديد'}>
           اختار Agents بالترتيب، وحدد كل واحد منين ياخذ مدخلاته. الشروط والحلقات والـ Handoff تبقى بالـ JSON.
         </ScreenTitle>
       </div>
@@ -87,9 +88,10 @@ export default function WorkflowBuilder({ onBack, onSaved }: Props) {
               <TextField label="الاسم" value={state.name} onChange={(name) => update({ name })} />
               <TextField
                 label="الـ id (اسم الملف)"
-                hint="حروف إنجليزية صغيرة وأرقام و - و _"
+                hint={initial ? 'ما يتغير بعد الإنشاء' : 'حروف إنجليزية صغيرة وأرقام و - و _'}
                 value={state.id}
                 onChange={(id) => update({ id })}
+                disabled={initial !== undefined}
                 ltr
               />
             </div>

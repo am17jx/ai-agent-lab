@@ -77,6 +77,10 @@ export const secondaryButton =
 export const quietButton =
   'rounded-xl border border-line-bold px-[22px] py-3 text-sm text-ink transition-colors enabled:hover:border-ink-subtle disabled:cursor-not-allowed disabled:opacity-40';
 
+// زر حذف: حدود وكلمة حمراء
+export const dangerButton =
+  'rounded-xl border border-danger/40 px-[22px] py-3 text-sm text-danger transition-colors enabled:hover:bg-danger/10 disabled:cursor-not-allowed disabled:opacity-40';
+
 export const linkButton = 'text-[13px] text-sky transition-colors hover:text-sky-light';
 
 // حقل نموذج: input و textarea و select

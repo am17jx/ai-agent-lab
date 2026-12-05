@@ -104,6 +104,11 @@ describe('askClaude: systemPrompt', () => {
     assert.ok(!argv.includes('--system-prompt'));
   });
 
+  test('model ينمرر كـ --model، وبدونه ما ينمرر (المودل الافتراضي)', async () => {
+    assert.equal(valueAfter((await echo('x', { model: 'sonnet' })).argv, '--model'), 'sonnet');
+    assert.ok(!(await echo('x')).argv.includes('--model'));
+  });
+
   test('systemPrompt يبدأ بـ "-": ينمرر قيمة للخيار بنفس موقعه', async () => {
     const { argv } = await echo('x', { systemPrompt: '- قاعدة أولى' });
     assert.equal(valueAfter(argv, '--system-prompt'), '- قاعدة أولى');

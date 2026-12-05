@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { NONE, buildWorkflow, builderProblems, type BuilderState } from './buildWorkflow';
+import { NONE, buildWorkflow, builderProblems, toBuilderState, type BuilderState } from './buildWorkflow';
 
 const base: BuilderState = {
   id: 'plan-and-code',
@@ -77,5 +77,18 @@ describe('builderProblems', () => {
       'الخطوة رقم ١ (planner): المدخل context ما إله مصدر',
     ]);
     expect(builderProblems(base)).toEqual([]);
+  });
+});
+
+describe('toBuilderState', () => {
+  test('workflow مستقيم يرجع لنفس حالة الشاشة، حتى يتعدل بيها', () => {
+    const state: BuilderState = { ...base, steps: [...base.steps.slice(0, 1), { agent: 'developer', sources: { plan: 'steps.planner.plan', feedback: NONE } }] };
+    expect(toBuilderState(buildWorkflow(state))).toEqual(state);
+  });
+
+  test('بيه شرط أو أداة: null (يتعدل كـ JSON)', () => {
+    const def = buildWorkflow(base);
+    expect(toBuilderState({ ...def, steps: [{ ...def.steps[0], next: undefined }, ...def.steps.slice(1)] })).toBeNull();
+    expect(toBuilderState({ ...def, steps: [{ id: 'order', tool: 'lookupOrder', inputs: {} } as never, ...def.steps] })).toBeNull();
   });
 });

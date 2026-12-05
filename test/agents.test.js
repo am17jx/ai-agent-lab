@@ -137,6 +137,12 @@ describe('runConfiguredAgent', () => {
     assert.equal(ask.calls[0].prompt, buildPrompt(sample(), { text: 'x', meta: null }));
   });
 
+  test('model بالإعدادات يروح لـ askClaude', async () => {
+    const ask = fakeAskClaude(JSON.stringify(GOOD));
+    await runConfiguredAgent(sample({ model: 'opus' }), { text: 'x', meta: null }, { askClaude: ask });
+    assert.deepEqual(ask.calls[0].options, { systemPrompt: SAMPLE.instructions, model: 'opus' });
+  });
+
   test('متغير غير معرّف: يرمي بدون ما يتصل بـ claude', async () => {
     const ask = fakeAskClaude(JSON.stringify(GOOD));
     await assert.rejects(runConfiguredAgent(sample(), { text: 'x' }, { askClaude: ask }), /متغير غير معرّف/);

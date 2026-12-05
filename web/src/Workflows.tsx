@@ -1,17 +1,41 @@
-import type { WorkflowDef, WorkflowStepDef, WorkflowSummary } from './api';
+import { useState } from 'react';
+import { deleteWorkflow, type WorkflowDef, type WorkflowStepDef, type WorkflowSummary } from './api';
 import { loadedOnce, usePolling } from './usePolling';
-import { LoadingLabel, ScreenTitle, Skeleton, card, cardTitle, primaryButton, secondaryButton } from './ui';
+import {
+  ErrorMessage, LoadingLabel, ScreenTitle, Skeleton, card, cardTitle, dangerButton, primaryButton, quietButton, secondaryButton,
+} from './ui';
 
-type Props = { workflows: WorkflowSummary[] | null; offline: boolean; onRun: (workflowId: string) => void; onNew: () => void };
+type Props = {
+  workflows: WorkflowSummary[] | null;
+  offline: boolean;
+  onRun: (workflowId: string) => void;
+  onNew: () => void;
+  onEdit: (workflowId: string) => void;
+  onDeleted: () => void;
+};
 
-// شاشة الـ Workflows: كل workflow وسلسلة خطواته
-export default function Workflows({ workflows, offline, onRun, onNew }: Props) {
+// شاشة الـ Workflows: كل workflow وسلسلة خطواته، وأزرار التشغيل والتعديل والحذف
+export default function Workflows({ workflows, offline, onRun, onNew, onEdit, onDeleted }: Props) {
+  const [error, setError] = useState<string | null>(null);
+
+  async function remove(w: WorkflowSummary) {
+    if (!window.confirm(`حذف «${w.name}»؟ الملف workflows/${w.id}.json ينمسح، والتنفيذات القديمة تبقى.`)) return;
+    setError(null);
+    try {
+      await deleteWorkflow(w.id);
+      onDeleted();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  }
+
   return (
     <>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <ScreenTitle title="الـ Workflows">سلسلة Agents وأدوات وموافقات. الأسهم توضح شلون تمشي البيانات.</ScreenTitle>
         <button onClick={onNew} className={primaryButton}>+ Workflow جديد</button>
       </div>
+      {error && <ErrorMessage message={error} />}
       {workflows === null
         ? !offline && (
             <div role="status">
@@ -19,7 +43,9 @@ export default function Workflows({ workflows, offline, onRun, onNew }: Props) {
               <Skeleton className="h-48 rounded-[20px]" />
             </div>
           )
-        : workflows.map((w) => <WorkflowCard key={w.id} summary={w} onRun={() => onRun(w.id)} />)}
+        : workflows.map((w) => (
+            <WorkflowCard key={w.id} summary={w} onRun={() => onRun(w.id)} onEdit={() => onEdit(w.id)} onDelete={() => remove(w)} />
+          ))}
       <p className="text-[13px] text-ink-subtle">
         الشروط والحلقات والـ Handoff تنكتب بملف JSON داخل <code dir="ltr" className="font-mono text-sky">workflows/</code>، والطريقة بقسم «إضافة workflow» بالـ README.
       </p>
@@ -27,7 +53,12 @@ export default function Workflows({ workflows, offline, onRun, onNew }: Props) {
   );
 }
 
-function WorkflowCard({ summary, onRun }: { summary: WorkflowSummary; onRun: () => void }) {
+function WorkflowCard({ summary, onRun, onEdit, onDelete }: {
+  summary: WorkflowSummary;
+  onRun: () => void;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
   // الخطوات مو بالقائمة، فنجيب التعريف الكامل لكل workflow
   const { data: def } = usePolling<WorkflowDef>(`/api/workflows/${summary.id}`, loadedOnce);
 
@@ -38,7 +69,11 @@ function WorkflowCard({ summary, onRun }: { summary: WorkflowSummary; onRun: () 
           <h2 className={`mb-1 ${cardTitle}`}>{summary.name}</h2>
           <p className="text-sm text-ink-subtle">{summary.description}</p>
         </div>
-        <button onClick={onRun} className={secondaryButton}>▶ شغّل</button>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={onRun} className={secondaryButton}>▶ شغّل</button>
+          <button onClick={onEdit} className={quietButton}>تعديل</button>
+          <button onClick={onDelete} aria-label={`حذف ${summary.name}`} className={dangerButton}>حذف</button>
+        </div>
       </div>
       {def ? <StepChain steps={def.steps} /> : <Skeleton className="h-[74px] rounded-[14px]" />}
     </section>

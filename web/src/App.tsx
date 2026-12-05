@@ -9,6 +9,7 @@ import RunList from './RunList';
 import Approvals from './Approvals';
 import RunDetails from './RunDetails';
 import WorkflowBuilder from './WorkflowBuilder';
+import WorkflowEdit from './WorkflowEdit';
 import Agents from './Agents';
 import AgentForm from './AgentForm';
 import ShaderBackground from './ShaderBackground';
@@ -33,6 +34,7 @@ export default function App() {
   const [selectedWorkflow, setSelectedWorkflow] = useState<string | null>(null); // بشاشة التشغيل
   const [openRunId, setOpenRunId] = useState<string | null>(null);
   const [agentId, setAgentId] = useState<string | null>(null); // بنموذج الـ Agent: null يعني جديد
+  const [workflowId, setWorkflowId] = useState<string | null>(null); // بشاشة البناء: null يعني جديد
 
   // التنفيذات تتحدث كل 3 ثواني، وتستخدمها الرئيسية والقائمة والموافقات وعدّاد القائمة الجانبية
   const runs = usePolling<RunSummary[]>('/api/runs');
@@ -48,6 +50,11 @@ export default function App() {
   function startRun(workflowId: string) {
     setSelectedWorkflow(workflowId);
     go('run');
+  }
+
+  function openBuilder(id: string | null) {
+    setWorkflowId(id);
+    go('builder');
   }
 
   function openAgent(id: string | null) {
@@ -119,9 +126,21 @@ export default function App() {
             {screen === 'agents' && <Agents onOpen={openAgent} onNew={() => openAgent(null)} />}
             {screen === 'agent' && <AgentForm agentId={agentId} onBack={() => go('agents')} onSaved={() => go('agents')} />}
             {screen === 'workflows' && (
-              <Workflows workflows={workflows.data} offline={offline} onRun={startRun} onNew={() => go('builder')} />
+              <Workflows
+                workflows={workflows.data}
+                offline={offline}
+                onRun={startRun}
+                onNew={() => openBuilder(null)}
+                onEdit={openBuilder}
+                onDeleted={workflows.reload}
+              />
             )}
-            {screen === 'builder' && <WorkflowBuilder onBack={() => go('workflows')} onSaved={workflowSaved} />}
+            {screen === 'builder' &&
+              (workflowId ? (
+                <WorkflowEdit workflowId={workflowId} onBack={() => go('workflows')} onSaved={workflowSaved} />
+              ) : (
+                <WorkflowBuilder onBack={() => go('workflows')} onSaved={workflowSaved} />
+              ))}
             {screen === 'run' && (
               <NewRun
                 workflows={workflows.data}
