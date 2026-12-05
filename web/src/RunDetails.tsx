@@ -223,8 +223,9 @@ function TeamChat({ messages, lead, members, maxTurns, files, skippedFiles, runn
         // المحتوى نفسه بـ «المدخل (input)» تحت
         <div className="flex flex-wrap items-center gap-1.5 text-xs text-ink-subtle">
           <span>الملفات ({files.length}):</span>
-          {files.map((f) => (
-            <code key={f.name} dir="ltr" title={`${f.chars.toLocaleString('ar')} حرف`} className="rounded-lg border border-line bg-raised px-2 py-0.5 font-mono text-ink-muted">
+          {/* ملفين ممكن بنفس الاسم (مرفوع، ومن GitHub) */}
+          {files.map((f, i) => (
+            <code key={`${f.name}-${i}`} dir="ltr" title={`${f.chars.toLocaleString('ar')} حرف`} className="rounded-lg border border-line bg-raised px-2 py-0.5 font-mono text-ink-muted">
               {f.name}
             </code>
           ))}

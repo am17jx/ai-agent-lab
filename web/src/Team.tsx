@@ -1,4 +1,4 @@
-import { useEffect, useState, type DragEvent, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from 'react';
 import { startTeam, type TeamFile } from './api';
 import { ErrorMessage, ScreenTitle, field, primaryButton } from './ui';
 
@@ -12,6 +12,23 @@ const MAX_TOTAL_CHARS = 150_000;
 const formatChars = (n: number) => `${n.toLocaleString('ar')} حرف`;
 const membersLabel = (n: number) => (n === 1 ? 'عضو واحد' : n === 2 ? 'عضوين' : `${n} أعضاء`);
 
+// يقرا ملف واحد كنص، أو يرجع ليش ما ينضاف. الحجم بالبايت يتفحص قبل القراءة: الحرف أقصى شي 3 بايت،
+// فالأكبر من 4 أضعاف الحد أكيد يعدّيه، وما نقراه أصلًا (الملف الضخم يعلّق الصفحة)
+async function readText(file: File): Promise<{ content: string } | { problem: string }> {
+  const tooBig = `أكبر من ${formatChars(MAX_FILE_CHARS)}`;
+  if (file.size > MAX_FILE_CHARS * 4) return { problem: tooBig };
+  let content: string;
+  try {
+    content = await file.text();
+  } catch {
+    // مثل مجلد مسحوب: ما ينقرا، والملفات الثانية وياه تكمل
+    return { problem: 'ما ينقرا (إذا مجلد، اسحب الملفات اللي بيه)' };
+  }
+  if (content.includes('\u0000')) return { problem: 'مو ملف نص' };
+  if (content.length > MAX_FILE_CHARS) return { problem: tooBig };
+  return { content };
+}
+
 // الفريق: شنو تريد، ومنو بالفريق، وشنو يشتغل عليه. التنفيذ يفتح مباشرة
 export default function Team({ onCreated }: { onCreated: (runId: string) => void }) {
   const [goal, setGoal] = useState('');
@@ -23,7 +40,13 @@ export default function Team({ onCreated }: { onCreated: (runId: string) => void
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const totalChars = files.reduce((sum, f) => sum + f.content.length, 0);
+  // نفس القائمة، بس تتغير فورًا (مو بعد الـ render): إضافتين بنفس الوقت (سحب ملفات وغيرها بعدها تنقرا)
+  // كل وحدة تفحص الحدود على آخر قائمة، فما يعدّون الحد سوا
+  const filesRef = useRef<TeamFile[]>([]);
+  function changeFiles(next: TeamFile[]) {
+    filesRef.current = next;
+    setFiles(next);
+  }
 
   // ملف ينفلت برا مربع السحب: بدون هذا المتصفح يفتحه بمكان الصفحة، ويضيع النموذج.
   // بس للملفات: سحب نص داخل الحقول يبقى يشتغل
@@ -39,30 +62,26 @@ export default function Team({ onCreated }: { onCreated: (runId: string) => void
     };
   }, []);
 
-  // الملفات تنقرا بالمتصفح كنص، ونفس فحوصات السيرفر قبل ما تنضاف
+  // الملفات تنقرا بالمتصفح كنص، ونفس فحوصات السيرفر قبل ما تنضاف.
+  // القراءة أول، وبعدها الحدود كلها مرة وحدة بدون أي انتظار بالنص
   async function addFiles(picked: File[]) {
+    const read = [];
+    for (const file of picked) read.push({ name: file.name, result: await readText(file) });
+
+    const current = filesRef.current;
     const added: TeamFile[] = [];
     const problems: string[] = [];
-    let total = totalChars;
-    for (const file of picked) {
-      let content: string;
-      try {
-        content = await file.text();
-      } catch {
-        // مثل مجلد مسحوب: ما ينقرا، والملفات الثانية وياه تكمل
-        problems.push(`${file.name}: ما ينقرا (إذا مجلد، اسحب الملفات اللي بيه)`);
-        continue;
-      }
-      if (content.includes('\u0000')) problems.push(`${file.name}: مو ملف نص`);
-      else if (content.length > MAX_FILE_CHARS) problems.push(`${file.name}: أكبر من ${formatChars(MAX_FILE_CHARS)}`);
-      else if (files.length + added.length >= MAX_FILES) problems.push(`${file.name}: أقصى شي ${MAX_FILES} ملف`);
-      else if (total + content.length > MAX_TOTAL_CHARS) problems.push(`${file.name}: المجموع يعدّي ${formatChars(MAX_TOTAL_CHARS)}`);
+    let total = current.reduce((sum, f) => sum + f.content.length, 0);
+    for (const { name, result } of read) {
+      if ('problem' in result) problems.push(`${name}: ${result.problem}`);
+      else if (current.length + added.length >= MAX_FILES) problems.push(`${name}: أقصى شي ${MAX_FILES} ملف`);
+      else if (total + result.content.length > MAX_TOTAL_CHARS) problems.push(`${name}: المجموع يعدّي ${formatChars(MAX_TOTAL_CHARS)}`);
       else {
-        added.push({ name: file.name, content });
-        total += content.length;
+        added.push({ name, content: result.content });
+        total += result.content.length;
       }
     }
-    setFiles((prev) => [...prev, ...added]);
+    changeFiles([...current, ...added]);
     setFileErrors(problems);
   }
 
@@ -159,7 +178,7 @@ export default function Team({ onCreated }: { onCreated: (runId: string) => void
                     <span className="shrink-0 text-[11px] text-ink-subtle">{formatChars(f.content.length)}</span>
                     <button
                       type="button"
-                      onClick={() => setFiles((prev) => prev.filter((_, j) => j !== i))}
+                      onClick={() => changeFiles(filesRef.current.filter((_, j) => j !== i))}
                       aria-label={`شيل ${f.name}`}
                       className="flex size-6 shrink-0 items-center justify-center rounded-md text-xs text-ink-subtle transition-colors hover:bg-danger/15 hover:text-danger"
                     >
@@ -172,7 +191,7 @@ export default function Team({ onCreated }: { onCreated: (runId: string) => void
           </div>
           {fileErrors.length > 0 && (
             <ul role="alert" className="space-y-0.5 text-xs text-danger">
-              {fileErrors.map((p) => <li key={p} dir="auto">✕ {p}</li>)}
+              {fileErrors.map((p, i) => <li key={i} dir="auto">✕ {p}</li>)}
             </ul>
           )}
 

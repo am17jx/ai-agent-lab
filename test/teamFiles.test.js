@@ -19,14 +19,15 @@ function tmpRunsDir() {
   return dir;
 }
 
-// fetch وهمي: كل رابط ← { status, body }. الرابط اللي مو موجود يرجع 404، و Error يرمي (مثل انقطاع الشبكة)
+// fetch وهمي: كل رابط ← { status, body }، والرد Response حقيقي (الكود يقرا body كـ stream).
+// body نص، أو كائن (JSON)، أو ReadableStream. الرابط اللي مو موجود يرجع 404، و Error يرمي (مثل انقطاع الشبكة)
 function fakeFetch(routes) {
   const fn = async (url, init) => {
     fn.calls.push({ url, headers: init.headers });
     const route = Object.hasOwn(routes, url) ? routes[url] : { status: 404, body: '' };
     if (route instanceof Error) throw route;
     const { status = 200, body } = route;
-    return { ok: status < 300, status, json: async () => body, text: async () => (typeof body === 'string' ? body : JSON.stringify(body)) };
+    return new Response(typeof body === 'string' || body instanceof ReadableStream ? body : JSON.stringify(body), { status });
   };
   fn.calls = [];
   return fn;
@@ -109,6 +110,30 @@ describe('رابط GitHub', () => {
     const { files } = await collectFiles({ github: 'https://github.com/acme/app/blob/dev/src/a%20b.js' }, { fetch });
     assert.deepEqual(files, [{ name: 'src/a b.js', content: 'let x;' }], 'الاسم بعد فك التشفير، والرابط مشفّر مرة وحدة');
     assert.equal(await codeOf(collectFiles({ github: 'https://github.com/acme/app/blob/dev/bin.dat' }, { fetch })), 'INVALID_INPUT');
+  });
+
+  test('رابط ملف ضخم: يوقف التحميل أول ما يعدّي الحد، وما يقرا الملف كله', async () => {
+    // 100 جزء × 10 آلاف بايت = مليون بايت. بدون الحد ينقرا كله (pulls = 100)
+    let pulls = 0;
+    const huge = new ReadableStream({
+      pull(controller) {
+        if (++pulls > 100) return controller.close();
+        controller.enqueue(new TextEncoder().encode('x'.repeat(10_000)));
+      },
+    });
+    const fetch = fakeFetch({ [`${RAW}/main/huge.log.txt`]: { body: huge } });
+    const err = await collectFiles({ github: 'https://github.com/acme/app/blob/main/huge.log.txt' }, { fetch }).catch((e) => e);
+    assert.equal(err.code, 'INVALID_INPUT');
+    assert.match(err.message, /ما يدخل بالحد/);
+    assert.ok(pulls <= 25, `قرا ${pulls} جزء (كل جزء 10 آلاف بايت، والحد ${MAX_FILE_CHARS * 4} بايت)`);
+  });
+
+  test('حرف عربي مقسوم بين جزئين من الرد يوصل سليم', async () => {
+    const bytes = new TextEncoder().encode('مرحبا');
+    const split = new ReadableStream({ start(c) { c.enqueue(bytes.slice(0, 3)); c.enqueue(bytes.slice(3)); c.close(); } });
+    const fetch = fakeFetch({ [`${RAW}/main/hi.txt`]: { body: split } });
+    const { files } = await collectFiles({ github: 'https://github.com/acme/app/blob/main/hi.txt' }, { fetch });
+    assert.equal(files[0].content, 'مرحبا');
   });
 
   test('404 = رابط غلط (INVALID_INPUT)، و 403 أو انقطاع = GITHUB_FAILED، ورسالة واضحة', async () => {

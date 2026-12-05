@@ -215,9 +215,7 @@ test('POST /api/team: 202 ثم completed بالمحادثة، ويطلع بقا�
 test('POST /api/team مع ملفات ورابط GitHub: الطلب الكبير (أكثر من 100kb) ينقبل، والرابط الغلط 400، و GitHub رافض 502', async () => {
   const seen = [];
   const raw = 'https://raw.githubusercontent.com/acme/app/main/a.js';
-  const fetch = async (url) => (url === raw
-    ? { ok: true, status: 200, text: async () => 'const a = 1;' }
-    : { ok: false, status: 403, json: async () => ({}), text: async () => '' });
+  const fetch = async (url) => (url === raw ? new Response('const a = 1;') : new Response('{}', { status: 403 }));
   const { base } = await startServer(makeAgents({
     team_planner: async ({ files }) => { seen.push(files); return { roles: 'dev: يكتب' }; },
     team_lead: async () => ({ next: 'done', result: 'تم' }),
