@@ -44,13 +44,13 @@ function createApp(engineOptions = {}) {
   const app = express();
   app.use(express.json());
 
-  // كل Agent: مدخلاته (من {{inputs.x}} بالقالب) ومخرجاته (من output). لشاشة بناء الـ workflow
+  // كل Agent: مدخلاته (والاختياري منها) ومخرجاته. لشاشة بناء الـ workflow
   app.get('/api/agents', (req, res) => {
     res.json(
       agentConfigs.map((c) => ({
         id: c.id,
         description: c.description,
-        inputs: [...new Set([...c.prompt.matchAll(/\{\{\s*inputs\.(\w+)\s*\}\}/g)].map((m) => m[1]))],
+        inputs: Object.entries(c.inputs).map(([name, spec]) => ({ name, required: spec.required })),
         outputs: Object.keys(c.output),
       }))
     );

@@ -64,13 +64,16 @@ const realAgents = (ask) => Object.fromEntries(Object.entries(realConfigs).map((
 // ---------- ملفات الإعدادات الحقيقية ----------
 
 describe('ملفات الإعدادات الحقيقية (agents/config)', () => {
-  test('كلهم موجودين، و id يطابق اسم الملف، وكل حقل مخرج نوعه string أو boolean', () => {
+  test('كلهم موجودين، و id يطابق اسم الملف، و inputs نفس متغيرات القالب، وكل حقل مخرج نوعه string أو boolean', () => {
     assert.deepEqual(Object.keys(realConfigs).sort(), [
       'billing_responder', 'classifier', 'code_reviewer', 'developer', 'general_responder', 'planner', 'reviewer', 'router', 'technical_responder',
     ]);
     for (const [id, config] of Object.entries(realConfigs)) {
       assert.equal(config.id, id);
-      assert.deepEqual(Object.keys(config), ['id', 'description', 'instructions', 'prompt', 'output'], id);
+      assert.deepEqual(Object.keys(config), ['id', 'description', 'instructions', 'prompt', 'inputs', 'output'], id);
+      const vars = [...new Set([...config.prompt.matchAll(/\{\{\s*inputs\.(\w+)\s*\}\}/g)].map((m) => m[1]))];
+      assert.deepEqual(Object.keys(config.inputs), vars, id);
+      for (const spec of Object.values(config.inputs)) assert.equal(typeof spec.required, 'boolean', id);
       for (const spec of Object.values(config.output)) assert.ok(['string', 'boolean'].includes(spec.type), id);
     }
   });

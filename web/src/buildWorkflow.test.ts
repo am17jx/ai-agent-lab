@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { buildWorkflow, type BuilderState } from './buildWorkflow';
+import { NONE, buildWorkflow, builderProblems, type BuilderState } from './buildWorkflow';
 
 const base: BuilderState = {
   id: 'plan-and-code',
@@ -54,5 +54,28 @@ describe('buildWorkflow', () => {
     });
     expect(def.steps[0].inputs).toEqual({ problem: '{{input.problem}}', context: '{{input.context?}}' });
     expect(def.steps[1].inputs).toEqual({ plan: '{{steps.planner.plan}}' });
+  });
+
+  test('مصدر «بدون» للمدخل الاختياري ينكتب null', () => {
+    const def = buildWorkflow({ ...base, steps: [{ agent: 'developer', sources: { problem: 'input.problem', feedback: NONE } }] });
+    expect(def.steps[0].inputs).toEqual({ problem: '{{input.problem}}', feedback: null });
+    expect(builderProblems({ ...base, steps: [{ agent: 'developer', sources: { feedback: NONE } }] })).toEqual([]);
+  });
+});
+
+describe('builderProblems', () => {
+  test('كل رسالة تقول وين المشكلة', () => {
+    const problems = builderProblems({
+      ...base,
+      name: '',
+      inputs: [base.inputs[0], { name: '', label: 'x', type: 'text', required: true, options: '' }],
+      steps: [{ agent: 'planner', sources: { problem: 'input.problem', context: '' } }],
+    });
+    expect(problems).toEqual([
+      'الاسم بالمعلومات فاضي',
+      'حقل رقم ٢ بمدخلات المستخدم ما إله اسم',
+      'الخطوة رقم ١ (planner): المدخل context ما إله مصدر',
+    ]);
+    expect(builderProblems(base)).toEqual([]);
   });
 });

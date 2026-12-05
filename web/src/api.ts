@@ -32,11 +32,11 @@ export interface WorkflowDef extends WorkflowSummary {
   steps: WorkflowStepDef[];
 }
 
-// Agent من agents/config: مدخلاته ({{inputs.x}} بالقالب) ومخرجاته (output). لشاشة البناء
+// Agent من agents/config: مدخلاته (والاختياري منها required: false) ومخرجاته (output). لشاشة البناء
 export interface AgentInfo {
   id: string;
   description: string;
-  inputs: string[];
+  inputs: { name: string; required: boolean }[];
   outputs: string[];
 }
 

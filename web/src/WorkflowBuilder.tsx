@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { createWorkflow, type AgentInfo } from './api';
-import { buildWorkflow, sourceOk, type BuilderInput, type BuilderState } from './buildWorkflow';
+import { NONE, buildWorkflow, builderProblems, sourceOk, type BuilderInput, type BuilderState } from './buildWorkflow';
 import { loadedOnce, usePolling } from './usePolling';
 import { LoadingLabel, ScreenTitle, Skeleton, card, cardTitle, field, labelText, linkButton, primaryButton } from './ui';
 
@@ -24,9 +24,9 @@ export default function WorkflowBuilder({ onBack, onSaved }: Props) {
   const agentOf = (id: string) => agents?.find((a) => a.id === id);
   const def = buildWorkflow(state);
 
-  // قبل الحفظ: خطوة وحدة على الأقل، وكل مدخل إله مصدر ينفع. الباقي يفحصه السيرفر
-  const unlinked = state.steps.some((step, i) => Object.values(step.sources).some((src) => !sourceOk(state, i, src)));
-  const problem = state.steps.length === 0 ? 'لازم خطوة وحدة على الأقل.' : unlinked ? 'كل مدخل لـ Agent لازم يكون إله مصدر.' : null;
+  const problems = builderProblems(state); // الحفظ يبقى معطّل لحد ما تخلص
+  const isOptional = (agent: string, input: string) =>
+    agentOf(agent)?.inputs.find((x) => x.name === input)?.required === false;
 
   // ---- مدخلات المستخدم ----
   const setInput = (i: number, patch: Partial<BuilderInput>) =>
@@ -35,12 +35,12 @@ export default function WorkflowBuilder({ onBack, onSaved }: Props) {
   // ---- الخطوات ----
   function addStep(agent: AgentInfo) {
     setState((s) => {
-      // المصدر الافتراضي: حقل بنفس الاسم، وإلا آخر خطوة قبلها عندها مخرج بنفس الاسم
+      // المصدر الافتراضي: حقل بنفس الاسم، وإلا آخر خطوة قبلها عندها مخرج بنفس الاسم، وإلا «بدون» للاختياري
       const sources = Object.fromEntries(
-        agent.inputs.map((name) => {
+        agent.inputs.map(({ name, required }) => {
           if (s.inputs.some((f) => f.name === name)) return [name, `input.${name}`];
           const prev = [...s.steps].reverse().find((st) => agentOf(st.agent)?.outputs.includes(name));
-          return [name, prev ? `steps.${prev.agent}.${name}` : ''];
+          return [name, prev ? `steps.${prev.agent}.${name}` : required ? '' : NONE];
         })
       );
       return { ...s, steps: [...s.steps, { agent: agent.id, sources }] };
@@ -174,6 +174,7 @@ export default function WorkflowBuilder({ onBack, onSaved }: Props) {
                         className={`flex-[1_1_200px] ${field} ${sourceOk(state, i, source) ? '' : 'border-neon-rose'}`}
                       >
                         <option value="">— اختار المصدر —</option>
+                        {isOptional(step.agent, name) && <option value={NONE}>بدون (اختياري)</option>}
                         <optgroup label="مدخلات المستخدم">
                           {state.inputs.filter((f) => f.name).map((f) => (
                             <option key={f.name} value={`input.${f.name}`}>المستخدم: {f.name}</option>
@@ -219,13 +220,17 @@ export default function WorkflowBuilder({ onBack, onSaved }: Props) {
         <aside className="space-y-5 lg:sticky lg:top-8">
           <Section title="المعاينة">
             <Chain state={state} />
-            {problem && <p className="rounded-xl bg-danger/10 px-3 py-2.5 text-[13px] text-danger">✕ {problem}</p>}
+            {problems.length > 0 && (
+              <ul className="space-y-1 rounded-xl bg-danger/10 px-4 py-3 text-[13px] text-danger">
+                {problems.map((p) => <li key={p}>✕ {p}</li>)}
+              </ul>
+            )}
             {errors.length > 0 && (
               <ul role="alert" className="space-y-1 rounded-xl border border-danger/40 bg-danger/10 px-4 py-3 text-[13px] text-danger">
                 {errors.map((e) => <li key={e} dir="auto">{e}</li>)}
               </ul>
             )}
-            <button onClick={save} disabled={problem !== null || saving} className={primaryButton}>
+            <button onClick={save} disabled={problems.length > 0 || saving} className={primaryButton}>
               {saving ? 'جاري الحفظ…' : 'احفظ الـ Workflow'}
             </button>
           </Section>

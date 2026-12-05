@@ -11,9 +11,12 @@ export interface BuilderInput {
   options: string; // للـ select: الخيارات مفصولة بفاصلة
 }
 
+// مصدر «بدون»: للمدخل الاختياري بالـ Agent، وقيمته null
+export const NONE = 'none';
+
 export interface BuilderStep {
   agent: string;
-  // كل مدخل للـ Agent ← مصدره: "input.<حقل>" أو "steps.<خطوة>.<مخرج>"، أو "" إذا ما انختار
+  // كل مدخل للـ Agent ← مصدره: "input.<حقل>" أو "steps.<خطوة>.<مخرج>" أو NONE، أو "" إذا ما انختار
   sources: Record<string, string>;
 }
 
@@ -30,7 +33,7 @@ export interface BuiltStep {
   id: string;
   type?: 'human_approval';
   agent?: string;
-  inputs: Record<string, string>;
+  inputs: Record<string, string | null>;
   next?: string;
 }
 
@@ -43,9 +46,11 @@ export interface BuiltWorkflow {
 }
 
 const splitOptions = (text: string) => text.split(/[,،]/).map((o) => o.trim()).filter(Boolean);
+const arabicNumber = (n: number) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
 
-// المصدر ينفع للخطوة رقم index: حقل موجود، أو خطوة قبلها (مو بعدها)
+// المصدر ينفع للخطوة رقم index: «بدون»، أو حقل موجود، أو خطوة قبلها (مو بعدها)
 export function sourceOk(state: BuilderState, index: number, source: string) {
+  if (source === NONE) return true; // الشاشة تعرضه بس للمدخل الاختياري
   const [kind, name] = source.split('.');
   if (kind === 'input') return state.inputs.some((f) => f.name === name);
   if (kind === 'steps') return state.steps.slice(0, index).some((s) => s.agent === name);
@@ -65,10 +70,14 @@ export function buildWorkflow(state: BuilderState): BuiltWorkflow {
   }
 
   const steps: BuiltStep[] = state.steps.map((step, index) => {
-    const mapped: Record<string, string> = {};
+    const mapped: Record<string, string | null> = {};
     for (const [name, source] of Object.entries(step.sources)) {
       // المصدر اللي ما ينفع (حقل انحذف، أو خطوة صارت بعدها) ما ينكتب
       if (!sourceOk(state, index, source)) continue;
+      if (source === NONE) {
+        mapped[name] = null;
+        continue;
+      }
       // المحرك يطلب {{input.x?}} للحقل الاختياري
       const optional = source.startsWith('input.') && !inputs[source.slice('input.'.length)].required;
       mapped[name] = `{{${source}${optional ? '?' : ''}}}`;
@@ -85,4 +94,31 @@ export function buildWorkflow(state: BuilderState): BuiltWorkflow {
   });
 
   return { id: state.id, name: state.name, description: state.description, inputs, steps };
+}
+
+// مشاكل قبل الحفظ، وكل رسالة تقول وين المشكلة. نفس فحوصات السيرفر، بس السيرفر ما يعرف ترتيب الحقول بالشاشة
+export function builderProblems(state: BuilderState): string[] {
+  const problems: string[] = [];
+  if (!state.name.trim()) problems.push('الاسم بالمعلومات فاضي');
+  if (!/^[a-z0-9_-]+$/.test(state.id)) problems.push('الـ id بالمعلومات لازم يكون حروف إنجليزية صغيرة وأرقام و - و _ بس');
+  if (!state.description.trim()) problems.push('الوصف بالمعلومات فاضي');
+
+  state.inputs.forEach((field, i) => {
+    const where = `حقل رقم ${arabicNumber(i + 1)} بمدخلات المستخدم`;
+    if (!field.name) problems.push(`${where} ما إله اسم`);
+    else if (!/^\w+$/.test(field.name)) problems.push(`${where}: الاسم لازم يكون حروف إنجليزية وأرقام و _ بس`);
+    else if (state.inputs.findIndex((f) => f.name === field.name) < i) problems.push(`${where}: الاسم ${field.name} مكرر`);
+    if (!field.label.trim()) problems.push(`${where} ما إله عنوان`);
+    if (field.type === 'select' && splitOptions(field.options).length === 0) problems.push(`${where}: القائمة ما بيها خيارات`);
+  });
+
+  if (state.steps.length === 0) problems.push('لازم خطوة وحدة على الأقل');
+  state.steps.forEach((step, i) => {
+    for (const [name, source] of Object.entries(step.sources)) {
+      if (!sourceOk(state, i, source)) {
+        problems.push(`الخطوة رقم ${arabicNumber(i + 1)} (${step.agent}): المدخل ${name} ما إله مصدر`);
+      }
+    }
+  });
+  return problems;
 }
