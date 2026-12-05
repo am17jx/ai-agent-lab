@@ -166,6 +166,59 @@ test('مسار كامل: POST ثم waiting_approval ثم قرار ثم completed
   assert.equal(saved.body.steps.at(-1).output.comment, 'تمام');
 });
 
+test('POST /api/team: 202 ثم completed بالمحادثة، ويطلع بقائمة التنفيذات. والدخل الغلط 400 قبل أي Agent', async () => {
+  let called = 0;
+  const { base } = await startServer(makeAgents({
+    team_planner: async () => { called++; return { roles: 'writer: يكتب' }; },
+    team_lead: async (inputs) => (inputs.history.length === 0 ? { next: 'writer', task: 'اكتب' } : { next: 'done', result: 'النتيجة' }),
+    team_member: async ({ task }) => ({ result: `كتبت: ${task}` }),
+  }));
+
+  for (const body of [{ goal: '', size: 2 }, { goal: 'x', size: 9 }, { goal: 'x' }]) {
+    const bad = await request(base, 'POST', '/api/team', body);
+    assert.equal(bad.status, 400, JSON.stringify(body));
+    assert.match(bad.body.error, /الهدف|عدد الأعضاء/);
+  }
+  assert.equal(called, 0);
+
+  const res = await request(base, 'POST', '/api/team', { goal: 'اكتب قصة', size: 1 });
+  assert.equal(res.status, 202);
+  const done = await waitForStatus(base, res.body.runId, 'completed');
+  assert.deepEqual(done.output, { result: 'النتيجة', turns: 2 });
+  assert.deepEqual(done.steps[0].members, [{ id: 'writer', role: 'يكتب' }]);
+  assert.equal(done.steps[0].conversation.length, 3);
+
+  const list = await request(base, 'GET', '/api/runs');
+  assert.deepEqual(list.body.map((r) => [r.workflow, r.preview]), [['الفريق', 'اكتب قصة']]);
+});
+
+test('POST /api/team مع ملفات ورابط GitHub: الطلب الكبير (أكثر من 100kb) ينقبل، والرابط الغلط 400، و GitHub رافض 502', async () => {
+  const seen = [];
+  const raw = 'https://raw.githubusercontent.com/acme/app/main/a.js';
+  const fetch = async (url) => (url === raw
+    ? { ok: true, status: 200, text: async () => 'const a = 1;' }
+    : { ok: false, status: 403, json: async () => ({}), text: async () => '' });
+  const { base } = await startServer(makeAgents({
+    team_planner: async ({ files }) => { seen.push(files); return { roles: 'dev: يكتب' }; },
+    team_lead: async () => ({ next: 'done', result: 'تم' }),
+    team_member: async () => ({ result: 'x' }),
+  }), { fetch });
+
+  const big = 'ب'.repeat(40_000); // 40 ألف حرف عربي ≈ 80kb، وثلاث ملفات تعدّي حد express الافتراضي
+  const files = [1, 2, 3].map((i) => ({ name: `f${i}.txt`, content: big }));
+  const res = await request(base, 'POST', '/api/team', { goal: 'راجع', size: 1, files, github: 'https://github.com/acme/app/blob/main/a.js' });
+  assert.equal(res.status, 202);
+  const done = await waitForStatus(base, res.body.runId, 'completed');
+  assert.deepEqual(done.steps[0].files.map((f) => f.name), ['f1.txt', 'f2.txt', 'f3.txt', 'a.js']);
+  assert.match(seen[0], /<file name="a.js">\nconst a = 1;\n<\/file>$/);
+
+  const bad = await request(base, 'POST', '/api/team', { goal: 'x', size: 1, github: 'https://example.com/a/b' });
+  assert.equal(bad.status, 400);
+  const refused = await request(base, 'POST', '/api/team', { goal: 'x', size: 1, github: 'https://github.com/acme/app' });
+  assert.equal(refused.status, 502);
+  assert.match(refused.body.error, /حد الطلبات/);
+});
+
 test('code-helper بالـ API: الموافقة تعرض code و explanation، والقائمة تعرض اسم الـ workflow وأول مدخل', async () => {
   const { base } = await startServer();
   const problem = 'دالة ترجع true إذا الرقم زوجي';

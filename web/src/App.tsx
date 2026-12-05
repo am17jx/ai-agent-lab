@@ -5,6 +5,7 @@ import { ErrorMessage, choice } from './ui';
 import Home from './Home';
 import Workflows from './Workflows';
 import NewRun from './NewRun';
+import Team from './Team';
 import RunList from './RunList';
 import Approvals from './Approvals';
 import RunDetails from './RunDetails';
@@ -14,7 +15,7 @@ import Agents from './Agents';
 import AgentForm from './AgentForm';
 import ShaderBackground from './ShaderBackground';
 
-export type Screen = 'home' | 'agents' | 'agent' | 'workflows' | 'builder' | 'run' | 'runs' | 'approvals';
+export type Screen = 'home' | 'agents' | 'agent' | 'workflows' | 'builder' | 'team' | 'run' | 'runs' | 'approvals';
 
 // شاشات فرعية: البناء جزء من الـ Workflows، ونموذج الـ Agent جزء من الـ Agents
 const PARENT: Partial<Record<Screen, Screen>> = { builder: 'workflows', agent: 'agents' };
@@ -23,6 +24,7 @@ const NAV: { screen: Screen; label: string }[] = [
   { screen: 'home', label: 'الرئيسية' },
   { screen: 'agents', label: 'الـ Agents' },
   { screen: 'workflows', label: 'الـ Workflows' },
+  { screen: 'team', label: 'الفريق' },
   { screen: 'run', label: 'تشغيل جديد' },
   { screen: 'runs', label: 'التنفيذات' },
   { screen: 'approvals', label: 'الموافقات' },
@@ -107,7 +109,7 @@ export default function App() {
           })}
         </ul>
         <p className="mt-auto hidden rounded-[14px] border border-line bg-card p-3.5 text-xs leading-[1.7] text-ink-subtle md:block">
-          كل نتيجة تنتظر موافقة إنسان قبل ما تنعتمد. والكود اللي يكتبه الـ Agent يُعرض بس، وما يتنفّذ.
+          كل نتيجة workflow تنتظر موافقة إنسان قبل ما تنعتمد. والكود اللي يكتبه الـ Agent يُعرض بس، وما يتنفّذ.
         </p>
       </nav>
 
@@ -141,6 +143,7 @@ export default function App() {
               ) : (
                 <WorkflowBuilder onBack={() => go('workflows')} onSaved={workflowSaved} />
               ))}
+            {screen === 'team' && <Team onCreated={created} />}
             {screen === 'run' && (
               <NewRun
                 workflows={workflows.data}

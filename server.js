@@ -4,6 +4,7 @@
 const express = require('express');
 const { runWorkflow, resumeRun, pendingApproval, loadRegistries } = require('./lib/engine');
 const { loadRun, listRuns } = require('./lib/runLogger');
+const { runTeam } = require('./lib/team');
 const { loadWorkflow, listWorkflows, saveWorkflow, deleteWorkflow } = require('./lib/workflows');
 const { loadAgentConfig, listAgentConfigs, saveAgentConfig } = require('./agents/registry');
 const { runConfiguredAgent } = require('./lib/configuredAgent');
@@ -19,6 +20,7 @@ const STATUS_BY_CODE = {
   WORKFLOW_NOT_FOUND: 404,
   AGENT_NOT_FOUND: 404,
   NOT_WAITING_APPROVAL: 409,
+  GITHUB_FAILED: 502, // GitHub ما رد، أو رفض (حد الطلبات)
   HASH_MISMATCH: 409,
   WORKFLOW_EXISTS: 409,
   AGENT_EXISTS: 409,
@@ -49,13 +51,15 @@ function withApproval(run) {
 }
 
 // engineOptions: نفس إعدادات المحرك (agents, tools, runsDir, log). الاختبارات تمرر agents وهمية،
-// و workflowsDir و agentsDir (مجلدات مؤقتة بدل workflows/ و agents/config/)، و askClaude وهمي لتجربة الـ Agent
+// و workflowsDir و agentsDir (مجلدات مؤقتة بدل workflows/ و agents/config/)، و askClaude وهمي لتجربة الـ Agent،
+// و fetch وهمي بدل GitHub (ملفات الفريق)
 function createApp(engineOptions = {}) {
   const log = engineOptions.log ?? console.log;
   const { workflowsDir, agentsDir } = engineOptions;
   const askClaude = engineOptions.askClaude ?? require('./lib/askClaude').askClaude;
   const app = express();
-  app.use(express.json());
+  // 1mb: ملفات الفريق تنرسل بالطلب (أقصى شي 150 ألف حرف، و JSON يكبّرها)
+  app.use(express.json({ limit: '1mb' }));
 
   // كل Agent: مدخلاته (والاختياري منها) ومخرجاته، والـ workflows اللي تستخدمه. لشاشة الـ Agents وشاشة البناء
   app.get('/api/agents', (req, res) => {
@@ -152,6 +156,19 @@ function createApp(engineOptions = {}) {
       runWorkflow(def, req.body?.inputs, { ...engineOptions, onStart }).catch((err) => {
         if (!started) return reject(err);
         log(`فشل التنفيذ: ${err.message}`); // الفشل بعد البداية محفوظ بالسجل بحالة failed
+      });
+    });
+    res.status(202).json({ runId: run.id });
+  });
+
+  // الفريق: { goal, size, files?, github? }. نفس التشغيل: 202 أول ما ينحفظ السجل، والدخل الغلط 400 قبل أي Agent
+  app.post('/api/team', async (req, res) => {
+    let started = false;
+    const run = await new Promise((resolve, reject) => {
+      const onStart = (r) => { started = true; resolve(r); };
+      runTeam({ goal: req.body?.goal, size: req.body?.size, files: req.body?.files, github: req.body?.github }, { ...engineOptions, onStart }).catch((err) => {
+        if (!started) return reject(err);
+        log(`فشل الفريق: ${err.message}`); // الفشل بعد البداية محفوظ بالسجل بحالة failed
       });
     });
     res.status(202).json({ runId: run.id });

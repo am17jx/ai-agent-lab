@@ -1,4 +1,4 @@
-import type { Run, Step } from './api';
+import type { Run, Step, TeamMember, TeamMessage } from './api';
 import { AgentBot, botStateFromRunStatus } from './AgentBot';
 import ApprovalPanel from './ApprovalPanel';
 import { usePolling } from './usePolling';
@@ -82,7 +82,7 @@ export default function RunDetails({ runId, onBack }: { runId: string; onBack: (
                   <StepItem
                     key={i}
                     step={step}
-                    kind={kindOf(run, step)}
+                    kind={step.lead ? 'فريق' : kindOf(run, step)}
                     // خطوة الموافقة تبقى running لحد القرار
                     waitingApproval={run.status === 'waiting_approval' && step.status === 'running'}
                   />
@@ -141,6 +141,17 @@ function StepItem({ step, kind, waitingApproval }: { step: Step; kind: string; w
           </div>
         </div>
 
+        {step.lead && step.conversation && (
+          <TeamChat
+            messages={step.conversation}
+            lead={step.lead}
+            members={step.members ?? []}
+            maxTurns={step.maxTurns ?? 0}
+            files={step.files ?? []}
+            skippedFiles={step.skippedFiles ?? 0}
+            running={runningNow}
+          />
+        )}
         {step.name === 'router' && <RouterChoice output={step.output} />}
         <CodeResult output={step.output} />
         {step.error && <ErrorMessage message={step.error} />}
@@ -149,6 +160,129 @@ function StepItem({ step, kind, waitingApproval }: { step: Step; kind: string; w
         {step.status !== 'running' && <JsonDetails title="المخرج (output)" value={step.output} />}
       </div>
     </li>
+  );
+}
+
+// ألوان الأعضاء بالترتيب، والقائد وردي
+const MEMBER_COLORS = ['bg-sky', 'bg-sky-light', 'bg-[#9FA8FF]'];
+
+function Avatar({ id, color }: { id: string; color: string }) {
+  // team_lead ← L، و tester ← T
+  const initial = id.replace(/^team_/, '').charAt(0).toUpperCase();
+  return (
+    <span aria-hidden className={`inline-flex size-[26px] shrink-0 items-center justify-center rounded-full text-xs font-semibold text-jet ${color}`}>
+      {initial}
+    </span>
+  );
+}
+
+// الفريق: الأعضاء وأدوارهم (القائد سوّاها)، والمحادثة مثل الدردشة (القائد يمين والأعضاء يسار)، ومنو يشتغل هسه
+function TeamChat({ messages, lead, members, maxTurns, files, skippedFiles, running }: {
+  messages: TeamMessage[];
+  lead: string;
+  members: TeamMember[];
+  maxTurns: number;
+  files: { name: string; chars: number }[];
+  skippedFiles: number;
+  running: boolean;
+}) {
+  const ids = members.map((m) => m.id);
+  const colorOf = (id: string) => (id === lead ? 'bg-neon-rose' : MEMBER_COLORS[ids.indexOf(id) % MEMBER_COLORS.length] ?? 'bg-line-bold');
+  const last = messages.at(-1);
+  // إذا آخر رسالة مهمة من القائد لعضو، العضو يشتغل. غير هيج القائد يقرر (أو يسوي الأدوار بالبداية)
+  const busy = !running ? null : last?.from === lead && last.to !== 'done' ? last.to : lead;
+  // كل قرار من القائد جولة، وكذلك الملاحظة على next غلط. وإذا القائد يقرر هسه، فهاي جولة جديدة
+  const decisions = messages.filter((m) => m.from === lead || m.from === 'system').length;
+  const turn = decisions + (busy === lead && members.length > 0 ? 1 : 0);
+
+  function stateOf(id: string) {
+    if (id === busy) return { label: id === lead ? 'القائد · يقرر هسه' : 'يشتغل هسه', style: 'text-sky-light' };
+    if (id === lead) return { label: 'القائد', style: 'text-rose-light' };
+    return { label: messages.some((m) => m.from === id) ? 'اشتغل' : 'ينتظر', style: 'text-ink-subtle' };
+  }
+  const roster = [{ id: lead, role: 'يسوي الأدوار ويقرر منو يشتغل بكل جولة' }, ...members];
+
+  return (
+    <div className="space-y-4">
+      <p className="text-[13px] text-ink-subtle">
+        {members.length === 0 && running ? 'القائد يسوي أدوار الفريق' : `الجولة ${turn} من ${maxTurns}`} · الفريق ما ينفّذ كود
+      </p>
+
+      {files.length > 0 && (
+        // المحتوى نفسه بـ «المدخل (input)» تحت
+        <div className="flex flex-wrap items-center gap-1.5 text-xs text-ink-subtle">
+          <span>الملفات ({files.length}):</span>
+          {files.map((f) => (
+            <code key={f.name} dir="ltr" title={`${f.chars.toLocaleString('ar')} حرف`} className="rounded-lg border border-line bg-raised px-2 py-0.5 font-mono text-ink-muted">
+              {f.name}
+            </code>
+          ))}
+          {skippedFiles > 0 && <span>و {skippedFiles} ملف من GitHub ما انأخذ (الحد)</span>}
+        </div>
+      )}
+
+      <ul className="flex flex-wrap gap-2.5" aria-label="الفريق">
+        {roster.map(({ id, role }) => {
+          const state = stateOf(id);
+          return (
+            <li
+              key={id}
+              className={`flex min-w-0 flex-[1_1_220px] items-start gap-2.5 rounded-[14px] border bg-raised px-3.5 py-2.5 ${
+                id === busy ? 'border-sky ring-[3px] ring-sky/15' : 'border-line'
+              }`}
+            >
+              <Avatar id={id} color={colorOf(id)} />
+              <div className="min-w-0 space-y-0.5">
+                <div className="flex flex-wrap items-baseline gap-x-2">
+                  <code dir="ltr" className="font-mono text-[13px]">{id}</code>
+                  <span className={`text-xs ${state.style}`}>{state.label}</span>
+                </div>
+                <p dir="auto" className="text-xs leading-relaxed text-ink-subtle">{role}</p>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+
+      <ol className="flex flex-col gap-2.5" aria-label="محادثة الفريق">
+        {messages.map((m, i) =>
+          m.from === 'system' ? (
+            // ملاحظة من المنصة (مثل next غير مسموح): بالنص، مو من أحد
+            <li key={i} className="animate-screen rounded-xl border border-dashed border-line-bold px-3.5 py-2 text-center text-xs text-ink-subtle">
+              {m.text}
+            </li>
+          ) : (
+            <li key={i} className={`animate-screen flex ${m.from === lead ? 'justify-start' : 'justify-end'}`}>
+              <div
+                className={`min-w-0 max-w-[88%] rounded-2xl border px-4 py-3 sm:max-w-[78%] ${
+                  m.from === lead ? 'border-rose-line bg-rose-night' : 'border-sky-deep bg-sky-night'
+                }`}
+              >
+                <div className="mb-1.5 flex flex-wrap items-center gap-2">
+                  <Avatar id={m.from} color={colorOf(m.from)} />
+                  <code dir="ltr" className="font-mono text-[13px]">{m.from}</code>
+                  {m.from === lead && <code dir="ltr" className="font-mono text-xs text-rose-light">→ {m.to}</code>}
+                </div>
+                {/* plaintext: كل سطر ياخذ اتجاهه، فسطر الكود يبقى من اليسار لليمين جوه شرح عربي */}
+                <p className="whitespace-pre-wrap break-words text-sm leading-[1.8] text-ink-muted [unicode-bidi:plaintext]">{m.text}</p>
+              </div>
+            </li>
+          ),
+        )}
+      </ol>
+
+      {busy && (
+        <p role="status" className="flex items-center gap-2.5 rounded-[14px] border border-dashed border-sky-deep px-4 py-3 text-[13px] text-sky-light">
+          <span aria-hidden className="inline-flex gap-1">
+            <span className="size-1.5 animate-pulse rounded-full bg-sky" />
+            <span className="size-1.5 animate-pulse rounded-full bg-sky opacity-60" />
+            <span className="size-1.5 animate-pulse rounded-full bg-sky opacity-30" />
+          </span>
+          <code dir="ltr" className="font-mono">{busy}</code>
+          {busy !== lead ? 'يشتغل على المهمة…' : members.length === 0 ? 'يسوي أدوار الفريق…' : 'يقرر الخطوة الجاية…'}
+        </p>
+      )}
+    </div>
   );
 }
 

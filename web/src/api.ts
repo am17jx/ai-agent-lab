@@ -70,6 +70,31 @@ export interface Step {
   error: string | null;
   startedAt: string;
   finishedAt: string | null;
+  // بس بخطوة الفريق: القائد، والأعضاء (القائد سوّاهم)، وأقصى عدد جولات، والمحادثة لحد هسه
+  lead?: string;
+  members?: TeamMember[];
+  maxTurns?: number;
+  files?: { name: string; chars: number }[]; // الملفات اللي استلمها الفريق (المحتوى بـ input)
+  skippedFiles?: number; // ملفات نص من GitHub ما انأخذت لأن الحد خلص
+  conversation?: TeamMessage[];
+}
+
+// ملف يرفعه المستخدم للفريق: نص بس
+export interface TeamFile {
+  name: string;
+  content: string;
+}
+
+export interface TeamMember {
+  id: string;
+  role: string;
+}
+
+// رسالة بمحادثة الفريق: from يكون القائد أو عضو أو system (ملاحظة من المنصة)، و to ممكن يكون done
+export interface TeamMessage {
+  from: string;
+  to: string;
+  text: string;
 }
 
 export interface Run {
@@ -119,6 +144,8 @@ const postJson = <T>(url: string, body: unknown) => sendJson<T>('POST', url, bod
 
 export const createRun = (workflowId: string, inputs: Record<string, string>) =>
   postJson<{ runId: string }>(`/api/workflows/${workflowId}/runs`, { inputs });
+// الفريق: الهدف وعدد الأعضاء، وملفات ورابط GitHub اختياريين (السيرفر يقرا الرابط). القائد يسوي الأدوار
+export const startTeam = (team: { goal: string; size: number; files: TeamFile[]; github: string }) => postJson<{ runId: string }>('/api/team', team);
 
 // تعريف جديد من شاشة البناء. 400 مع قائمة الأخطاء، أو 409 إذا الـ id موجود
 export const createWorkflow = (def: unknown) => postJson<{ id: string }>('/api/workflows', def);

@@ -66,12 +66,32 @@ const realAgents = (ask) => Object.fromEntries(Object.entries(realConfigs).map((
 describe('ملفات الإعدادات الحقيقية (agents/config)', () => {
   test('كلهم موجودين، و id يطابق اسم الملف، وكلهم يعدّون validateAgentConfig (نفس فحص شاشة الـ Agents)', () => {
     assert.deepEqual(Object.keys(realConfigs).sort(), [
-      'billing_responder', 'classifier', 'code_reviewer', 'developer', 'general_responder', 'planner', 'reviewer', 'router', 'technical_responder',
+      'billing_responder', 'classifier', 'code_reviewer', 'developer', 'general_responder', 'planner', 'reviewer', 'router',
+      'team_lead', 'team_member', 'team_planner', 'technical_responder',
     ]);
     for (const [id, config] of Object.entries(realConfigs)) {
       assert.equal(config.id, id);
       assert.doesNotThrow(() => validateAgentConfig(config), id);
     }
+  });
+
+  test('Agents الفريق تطابق اللي يرسله lib/team.js، وكل مدخل بوسمه', () => {
+    const history = [{ from: 'team_lead', to: 'tester', text: 'حلل' }];
+    const members = [{ id: 'tester', role: 'يحلل' }];
+    const files = '<file name="a.js">\nconst a = 1;\n</file>';
+    const contract = {
+      team_planner: [{ goal: 'هدف', size: 2, files }, ['roles']],
+      team_lead: [{ goal: 'هدف', members, files: ['a.js'], history }, ['next', 'task', 'result']],
+      team_member: [{ role: 'يحلل', goal: 'هدف', task: 'مهمة', files, history }, ['result']],
+    };
+    for (const [id, [inputs, outputs]] of Object.entries(contract)) {
+      const config = realConfigs[id];
+      assert.deepEqual(Object.keys(config.inputs), Object.keys(inputs), id);
+      assert.deepEqual(Object.keys(config.output), outputs, id);
+      const prompt = buildPrompt(config, inputs);
+      for (const name of Object.keys(inputs)) assert.match(prompt, new RegExp(`<${name}>\\n[^]+\\n</${name}>`), `${id}: ${name}`);
+    }
+    assert.match(buildPrompt(realConfigs.team_lead, contract.team_lead[0]), /<members>\n\[\{"id":"tester","role":"يحلل"\}\]\n<\/members>/);
   });
 
   test('workflows/complaint.json الحقيقي يعدّي validateWorkflow', () => {

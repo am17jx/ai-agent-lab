@@ -145,7 +145,8 @@ export function CodeBlock({ code }: { code: string }) {
 export function FieldValue({ name, value }: { name: string; value: unknown }) {
   const text = typeof value === 'string' ? value : JSON.stringify(value, null, 2);
   if (name === 'code') return <CodeBlock code={text} />;
-  return <p dir="auto" className="whitespace-pre-wrap break-words text-sm leading-7 text-ink">{text}</p>;
+  // الرقم (مثل عدد أعضاء الفريق) ما بيه حروف، فـ dir="auto" يخليه من اليسار: ياخذ اتجاه الصفحة
+  return <p dir={typeof value === 'number' ? undefined : 'auto'} className="whitespace-pre-wrap break-words text-sm leading-7 text-ink">{text}</p>;
 }
 
 // شريط skeleton بلمعة، بدل نص "جاري التحميل"
