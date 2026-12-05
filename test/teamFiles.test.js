@@ -8,7 +8,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const { collectFiles, parseGithubUrl, formatFiles, MAX_FILES, MAX_FILE_CHARS } = require('../lib/teamFiles');
+const { collectFiles, parseGithubUrl, formatFiles, parseEdits, MAX_FILES, MAX_FILE_CHARS } = require('../lib/teamFiles');
 const { runTeam } = require('../lib/team');
 
 const tmpDirs = [];
@@ -166,6 +166,24 @@ describe('الملفات المرفوعة', () => {
     }
   });
 
+  test('parseEdits: بس الملفات اللي تغيّرت ومن نفس الأسماء، والمحتوى يرجع حرف بحرف (حتى السطر الفاضي بالنهاية)', () => {
+    const files = [{ name: 'a.js', content: 'let a = 1;\n' }, { name: 'src/b.md', content: '# b' }, { name: 'c.txt', content: 'c' }];
+    // نفس شكل formatFiles يرجع نفس المحتوى
+    assert.deepEqual(parseEdits(formatFiles(files), files), [], 'ما تغيّر شي');
+    const edited = [{ name: 'a.js', content: 'let a = 2;\n' }, { name: 'src/b.md', content: '# b\n```js\nx\n```' }];
+    assert.deepEqual(parseEdits(formatFiles(edited), files), edited);
+    // ملف جديد، أو اسم ثاني، أو مسار يطلع برا: يتجاهل
+    const sneaky = formatFiles([{ name: 'new.js', content: 'x' }, { name: '../a.js', content: 'x' }, { name: '/etc/passwd', content: 'x' }]);
+    assert.deepEqual(parseEdits(sneaky, files), []);
+    // نفس الملف مرتين: آخر نسخة، وإذا آخر نسخة نفس الأصل ما ينحسب
+    assert.deepEqual(parseEdits('<file name="c.txt">\nc1\n</file><file name="c.txt">\nc2\n</file>', files), [{ name: 'c.txt', content: 'c2' }]);
+    assert.deepEqual(parseEdits('<file name="c.txt">\nc1\n</file><file name="c.txt">\nc\n</file>', files), []);
+    assert.deepEqual(parseEdits(null, files), [], 'null = ما تغيّر شي');
+    // الأصل ينتهي بسطر فاضي والنموذج شاله: يرجع، فما يطلع تعديل على الفراغ بس
+    assert.deepEqual(parseEdits('<file name="a.js">\nlet a = 1;\n</file>', files), []);
+    assert.deepEqual(parseEdits('<file name="a.js">\nlet a = 3;\n</file>', files), [{ name: 'a.js', content: 'let a = 3;\n' }]);
+  });
+
   test('formatFiles: كل ملف بوسمه، وفاضي إذا ما فيه ملفات', () => {
     assert.equal(formatFiles([{ name: 'a.js', content: 'x' }, { name: 'b.md', content: 'y' }]), '<file name="a.js">\nx\n</file>\n\n<file name="b.md">\ny\n</file>');
     assert.equal(formatFiles([]), '');
@@ -180,6 +198,7 @@ describe('الفريق مع ملفات', () => {
       team_planner: record('team_planner', () => ({ roles: 'dev: يكتب' })),
       team_lead: record('team_lead', ({ history }) => (history.length ? { next: 'done', result: 'تم' } : { next: 'dev', task: 'صلّح' })),
       team_member: record('team_member', () => ({ result: 'صلّحت' })),
+      team_editor: record('team_editor', () => ({ files: '<file name="a.js">\nconst a = 10;\n</file>' })),
     };
     const runsDir = tmpRunsDir();
     const fetch = fakeFetch({ [`${RAW}/main/src/b.js`]: { body: 'const b = 2;' } });
@@ -199,6 +218,8 @@ describe('الفريق مع ملفات', () => {
     assert.deepEqual(log.steps[0].files, [{ name: 'a.js', chars: 12 }, { name: 'src/b.js', chars: 12 }]);
     assert.equal(log.steps[0].skippedFiles, 0);
     assert.equal(log.steps[0].input.files[1].content, 'const b = 2;', 'المحتوى بمدخل الخطوة');
+    assert.equal(calls.find((c) => c.id === 'team_editor').inputs.files, text, 'المحرر يستلم المحتوى الأصلي كامل');
+    assert.deepEqual(log.output.edits, [{ name: 'a.js', content: 'const a = 10;' }]);
   });
 
   test('رابط غلط: يرجع خطأ قبل أي Agent وقبل ما ينحفظ سجل', async () => {
@@ -206,7 +227,7 @@ describe('الفريق مع ملفات', () => {
     const agent = async () => { called = true; return {}; };
     const runsDir = tmpRunsDir();
     await assert.rejects(
-      runTeam({ goal: 'x', size: 1, github: 'https://gitlab.com/a/b' }, { agents: { team_planner: agent, team_lead: agent, team_member: agent }, runsDir, fetch: fakeFetch({}), log() {} }),
+      runTeam({ goal: 'x', size: 1, github: 'https://gitlab.com/a/b' }, { agents: { team_planner: agent, team_lead: agent, team_member: agent, team_editor: agent }, runsDir, fetch: fakeFetch({}), log() {} }),
       (err) => err.code === 'INVALID_INPUT'
     );
     assert.equal(called, false);

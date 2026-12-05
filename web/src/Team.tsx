@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from 'react';
 import { startTeam, type TeamFile } from './api';
+import { canPickHandles, rememberHandles } from './fileHandles';
 import { ErrorMessage, ScreenTitle, field, primaryButton } from './ui';
 
 // نفس حدود السيرفر (lib/team.js و lib/teamFiles.js)
@@ -29,11 +30,15 @@ async function readText(file: File): Promise<{ content: string } | { problem: st
   return { content };
 }
 
+// ملف بالقائمة. handle (بـ Chrome و Edge): مقبض الملف بالجهاز، حتى التعديل ينكتب عليه بعدين. ما ينرسل للسيرفر
+type ListedFile = TeamFile & { handle?: FileSystemFileHandle };
+type Picked = { file: File; handle?: FileSystemFileHandle };
+
 // الفريق: شنو تريد، ومنو بالفريق، وشنو يشتغل عليه. التنفيذ يفتح مباشرة
 export default function Team({ onCreated }: { onCreated: (runId: string) => void }) {
   const [goal, setGoal] = useState('');
   const [size, setSize] = useState(3);
-  const [files, setFiles] = useState<TeamFile[]>([]);
+  const [files, setFiles] = useState<ListedFile[]>([]);
   const [github, setGithub] = useState('');
   const [fileErrors, setFileErrors] = useState<string[]>([]);
   const [dragging, setDragging] = useState(false);
@@ -42,8 +47,8 @@ export default function Team({ onCreated }: { onCreated: (runId: string) => void
 
   // نفس القائمة، بس تتغير فورًا (مو بعد الـ render): إضافتين بنفس الوقت (سحب ملفات وغيرها بعدها تنقرا)
   // كل وحدة تفحص الحدود على آخر قائمة، فما يعدّون الحد سوا
-  const filesRef = useRef<TeamFile[]>([]);
-  function changeFiles(next: TeamFile[]) {
+  const filesRef = useRef<ListedFile[]>([]);
+  function changeFiles(next: ListedFile[]) {
     filesRef.current = next;
     setFiles(next);
   }
@@ -64,20 +69,20 @@ export default function Team({ onCreated }: { onCreated: (runId: string) => void
 
   // الملفات تنقرا بالمتصفح كنص، ونفس فحوصات السيرفر قبل ما تنضاف.
   // القراءة أول، وبعدها الحدود كلها مرة وحدة بدون أي انتظار بالنص
-  async function addFiles(picked: File[]) {
+  async function addFiles(picked: Picked[]) {
     const read = [];
-    for (const file of picked) read.push({ name: file.name, result: await readText(file) });
+    for (const { file, handle } of picked) read.push({ name: file.name, handle, result: await readText(file) });
 
     const current = filesRef.current;
-    const added: TeamFile[] = [];
+    const added: ListedFile[] = [];
     const problems: string[] = [];
     let total = current.reduce((sum, f) => sum + f.content.length, 0);
-    for (const { name, result } of read) {
+    for (const { name, handle, result } of read) {
       if ('problem' in result) problems.push(`${name}: ${result.problem}`);
       else if (current.length + added.length >= MAX_FILES) problems.push(`${name}: أقصى شي ${MAX_FILES} ملف`);
       else if (total + result.content.length > MAX_TOTAL_CHARS) problems.push(`${name}: المجموع يعدّي ${formatChars(MAX_TOTAL_CHARS)}`);
       else {
-        added.push({ name, content: result.content });
+        added.push({ name, content: result.content, handle });
         total += result.content.length;
       }
     }
@@ -85,10 +90,31 @@ export default function Team({ onCreated }: { onCreated: (runId: string) => void
     setFileErrors(problems);
   }
 
+  // بـ Chrome و Edge: مقبض لكل ملف مسحوب. لازم ينطلب هسه، قبل أي انتظار (بعدها dataTransfer يفرغ)
   function drop(event: DragEvent) {
     event.preventDefault();
     setDragging(false);
-    addFiles([...event.dataTransfer.files]);
+    const files = [...event.dataTransfer.files];
+    const handles = [...event.dataTransfer.items]
+      .filter((item) => item.kind === 'file')
+      .map((item) => item.getAsFileSystemHandle?.().catch(() => null) ?? null);
+    Promise.all(handles).then((found) =>
+      addFiles(files.map((file, i) => {
+        const handle = found[i];
+        return { file, handle: handle?.kind === 'file' ? (handle as FileSystemFileHandle) : undefined };
+      })),
+    );
+  }
+
+  // اختيار بنافذة الملفات مع مقابض (Chrome و Edge). إذا سكّرت النافذة بدون اختيار ما يصير شي
+  async function pick() {
+    let handles: FileSystemFileHandle[];
+    try {
+      handles = await window.showOpenFilePicker!({ multiple: true });
+    } catch {
+      return;
+    }
+    addFiles(await Promise.all(handles.map(async (handle) => ({ file: await handle.getFile(), handle }))));
   }
 
   async function submit(event: FormEvent) {
@@ -96,7 +122,9 @@ export default function Team({ onCreated }: { onCreated: (runId: string) => void
     setSending(true);
     setError(null);
     try {
-      const { runId } = await startTeam({ goal, size, files, github: github.trim() });
+      // المقابض تبقى بالمتصفح: السيرفر ياخذ الاسم والمحتوى بس
+      const { runId } = await startTeam({ goal, size, files: files.map(({ name, content }) => ({ name, content })), github: github.trim() });
+      rememberHandles(runId, files);
       onCreated(runId);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -151,19 +179,24 @@ export default function Team({ onCreated }: { onCreated: (runId: string) => void
               <FileGlyph />
               <p className="text-sm text-ink-muted">
                 اسحب ملفات هنا، أو{' '}
-                {/* الـ label للـ input المخفي: الكيبورد يوصل للـ input، والإطار يبين على الكلمة */}
-                <label className="cursor-pointer text-sky underline decoration-sky/40 underline-offset-4 hover:decoration-sky has-focus-visible:outline-2 has-focus-visible:outline-sky">
-                  اختارها
-                  <input
-                    type="file"
-                    multiple
-                    onChange={(e) => {
-                      addFiles([...(e.target.files ?? [])]);
-                      e.target.value = ''; // حتى نفس الملف ينختار مرة ثانية بعد ما ينشال
-                    }}
-                    className="sr-only"
-                  />
-                </label>
+                {canPickHandles() ? (
+                  // نافذة الملفات مع مقابض: التعديل يقدر ينكتب على نفس الملف بعدين
+                  <button type="button" onClick={pick} className={pickLink}>اختارها</button>
+                ) : (
+                  // الـ label للـ input المخفي: الكيبورد يوصل للـ input، والإطار يبين على الكلمة
+                  <label className={`cursor-pointer ${pickLink} has-focus-visible:outline-2 has-focus-visible:outline-sky`}>
+                    اختارها
+                    <input
+                      type="file"
+                      multiple
+                      onChange={(e) => {
+                        addFiles([...(e.target.files ?? [])].map((file) => ({ file })));
+                        e.target.value = ''; // حتى نفس الملف ينختار مرة ثانية بعد ما ينشال
+                      }}
+                      className="sr-only"
+                    />
+                  </label>
+                )}
               </p>
               <p className="text-xs text-ink-subtle sm:ms-auto">
                 نص أو كود، لحد {MAX_FILES} ملف و{formatChars(MAX_TOTAL_CHARS)}
@@ -189,6 +222,11 @@ export default function Team({ onCreated }: { onCreated: (runId: string) => void
               </ul>
             )}
           </div>
+          {canPickHandles() && (
+            <p className="text-xs leading-5 text-ink-subtle">
+              لما يخلص الفريق، التعديل على الملفات ينعرض سطر بسطر، وينكتب على نفس الملف بالجهاز بزر بس.
+            </p>
+          )}
           {fileErrors.length > 0 && (
             <ul role="alert" className="space-y-0.5 text-xs text-danger">
               {fileErrors.map((p, i) => <li key={i} dir="auto">✕ {p}</li>)}
@@ -231,6 +269,8 @@ export default function Team({ onCreated }: { onCreated: (runId: string) => void
     </>
   );
 }
+
+const pickLink = 'text-sky underline decoration-sky/40 underline-offset-4 hover:decoration-sky';
 
 // جزء من النموذج: عنوانه سؤال، وتحته الحقول
 function Part({ title, note, htmlFor, children }: { title: string; note?: string; htmlFor?: string; children: ReactNode }) {

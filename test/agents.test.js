@@ -67,7 +67,7 @@ describe('ملفات الإعدادات الحقيقية (agents/config)', () =>
   test('كلهم موجودين، و id يطابق اسم الملف، وكلهم يعدّون validateAgentConfig (نفس فحص شاشة الـ Agents)', () => {
     assert.deepEqual(Object.keys(realConfigs).sort(), [
       'billing_responder', 'classifier', 'code_reviewer', 'developer', 'general_responder', 'planner', 'reviewer', 'router',
-      'team_lead', 'team_member', 'team_planner', 'technical_responder',
+      'team_editor', 'team_lead', 'team_member', 'team_planner', 'technical_responder',
     ]);
     for (const [id, config] of Object.entries(realConfigs)) {
       assert.equal(config.id, id);
@@ -83,6 +83,7 @@ describe('ملفات الإعدادات الحقيقية (agents/config)', () =>
       team_planner: [{ goal: 'هدف', size: 2, files }, ['roles']],
       team_lead: [{ goal: 'هدف', members, files: ['a.js'], history }, ['next', 'task', 'result']],
       team_member: [{ role: 'يحلل', goal: 'هدف', task: 'مهمة', files, history }, ['result']],
+      team_editor: [{ goal: 'هدف', files, history, result: 'النتيجة' }, ['files']],
     };
     for (const [id, [inputs, outputs]] of Object.entries(contract)) {
       const config = realConfigs[id];
@@ -181,6 +182,13 @@ describe('runConfiguredAgent', () => {
   test('JSON داخل علامات ```json يتقبل', async () => {
     const ask = fakeAskClaude('```json\n' + JSON.stringify(GOOD) + '\n```');
     assert.deepEqual(await runConfiguredAgent(sample(), { text: 'x', meta: null }, { askClaude: ask }), GOOD);
+  });
+
+  test('``` داخل قيمة بالـ JSON (مثل ملف markdown بيه كود) تبقى مثل ما هي، بس اللي حول الجواب ينشال', async () => {
+    const withFence = { ...GOOD, note: '# عنوان\n```js\nlet a = 1;\n```' };
+    for (const raw of [JSON.stringify(withFence), '```json\n' + JSON.stringify(withFence) + '\n```']) {
+      assert.deepEqual(await runConfiguredAgent(sample(), { text: 'x', meta: null }, { askClaude: fakeAskClaude(raw) }), withFence);
+    }
   });
 });
 

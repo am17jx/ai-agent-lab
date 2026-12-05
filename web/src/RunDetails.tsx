@@ -1,8 +1,14 @@
-import type { Run, Step, TeamMember, TeamMessage } from './api';
+import { useMemo, useState } from 'react';
+import type { Run, Step, TeamEdit, TeamFile, TeamMember, TeamMessage } from './api';
 import { AgentBot, botStateFromRunStatus } from './AgentBot';
 import ApprovalPanel from './ApprovalPanel';
+import { diffLines, sideBySide, withContext, type Side, type Skip, type SplitRow } from './diffLines';
+import { download, handleFor, writeToDevice } from './fileHandles';
 import { usePolling } from './usePolling';
-import { CodeBlock, ErrorMessage, FieldValue, LoadingLabel, Skeleton, StatusBadge, card, cardTitle, formatDuration, formatTime, item, linkButton } from './ui';
+import {
+  CodeBlock, ErrorMessage, FieldValue, LoadingLabel, Skeleton, StatusBadge, card, cardTitle, formatDuration, formatTime, item, linkButton,
+  primaryButton, quietButton,
+} from './ui';
 
 // waiting_approval مو نهاية: ممكن ينقرر من decide.js، فنكمل التحديث
 const isFinished = (run: Run) => ['completed', 'rejected', 'failed'].includes(run.status);
@@ -81,6 +87,7 @@ export default function RunDetails({ runId, onBack }: { runId: string; onBack: (
                 {run.steps.map((step, i) => (
                   <StepItem
                     key={i}
+                    runId={run.id}
                     step={step}
                     kind={step.lead ? 'فريق' : kindOf(run, step)}
                     // خطوة الموافقة تبقى running لحد القرار
@@ -114,7 +121,7 @@ function DetailsSkeleton() {
   );
 }
 
-function StepItem({ step, kind, waitingApproval }: { step: Step; kind: string; waitingApproval: boolean }) {
+function StepItem({ runId, step, kind, waitingApproval }: { runId: string; step: Step; kind: string; waitingApproval: boolean }) {
   const runningNow = step.status === 'running' && !waitingApproval;
   const frame = waitingApproval ? 'border-neon-rose' : runningNow ? 'border-cerulean animate-border-pulse' : 'border-line';
   const dot = waitingApproval
@@ -147,9 +154,17 @@ function StepItem({ step, kind, waitingApproval }: { step: Step; kind: string; w
             lead={step.lead}
             members={step.members ?? []}
             maxTurns={step.maxTurns ?? 0}
+            editor={step.editor}
             files={step.files ?? []}
             skippedFiles={step.skippedFiles ?? 0}
             running={runningNow}
+          />
+        )}
+        {step.lead && step.status === 'succeeded' && (
+          <TeamEdits
+            runId={runId}
+            edits={(step.output as { edits?: TeamEdit[] } | null)?.edits ?? []}
+            originals={(step.input as { files?: TeamFile[] } | null)?.files ?? []}
           />
         )}
         {step.name === 'router' && <RouterChoice output={step.output} />}
@@ -177,11 +192,12 @@ function Avatar({ id, color }: { id: string; color: string }) {
 }
 
 // الفريق: الأعضاء وأدوارهم (القائد سوّاها)، والمحادثة مثل الدردشة (القائد يمين والأعضاء يسار)، ومنو يشتغل هسه
-function TeamChat({ messages, lead, members, maxTurns, files, skippedFiles, running }: {
+function TeamChat({ messages, lead, members, maxTurns, editor, files, skippedFiles, running }: {
   messages: TeamMessage[];
   lead: string;
   members: TeamMember[];
   maxTurns: number;
+  editor?: string;
   files: { name: string; chars: number }[];
   skippedFiles: number;
   running: boolean;
@@ -189,8 +205,9 @@ function TeamChat({ messages, lead, members, maxTurns, files, skippedFiles, runn
   const ids = members.map((m) => m.id);
   const colorOf = (id: string) => (id === lead ? 'bg-neon-rose' : MEMBER_COLORS[ids.indexOf(id) % MEMBER_COLORS.length] ?? 'bg-line-bold');
   const last = messages.at(-1);
-  // إذا آخر رسالة مهمة من القائد لعضو، العضو يشتغل. غير هيج القائد يقرر (أو يسوي الأدوار بالبداية)
-  const busy = !running ? null : last?.from === lead && last.to !== 'done' ? last.to : lead;
+  // إذا آخر رسالة مهمة من القائد لعضو، العضو يشتغل. وبعد done المحرر يكتب الملفات (إذا فيه ملفات).
+  // غير هيج القائد يقرر (أو يسوي الأدوار بالبداية)
+  const busy = !running ? null : last?.from === lead ? (last.to === 'done' ? editor ?? null : last.to) : lead;
   // كل قرار من القائد جولة، وكذلك الملاحظة على next غلط. وإذا القائد يقرر هسه، فهاي جولة جديدة
   const decisions = messages.filter((m) => m.from === lead || m.from === 'system').length;
   const turn = decisions + (busy === lead && members.length > 0 ? 1 : 0);
@@ -302,7 +319,7 @@ function TeamChat({ messages, lead, members, maxTurns, files, skippedFiles, runn
             <span className="size-1.5 animate-pulse rounded-full bg-sky opacity-30" />
           </span>
           <code dir="ltr" className="font-mono">{busy}</code>
-          {busy !== lead ? 'يشتغل على المهمة…' : members.length === 0 ? 'يسوي أدوار الفريق…' : 'يقرر الخطوة الجاية…'}
+          {busy === editor ? 'يكتب الملفات بعد التعديل…' : busy !== lead ? 'يشتغل على المهمة…' : members.length === 0 ? 'يسوي أدوار الفريق…' : 'يقرر الخطوة الجاية…'}
         </p>
       )}
     </div>
@@ -338,6 +355,148 @@ function BidiText({ text, className }: { text: string | null; className: string 
           <p key={i} dir={kind}>{line || '\u00a0'}</p>
         );
       })}
+    </div>
+  );
+}
+
+// الملفات اللي تغيّرت بشغل الفريق: «قبل» و«بعد» جنب بعض، وزر يكتب كل ملف على نفس الملف بالجهاز (قرار إنسان، فوردي)
+function TeamEdits({ runId, edits, originals }: { runId: string; edits: TeamEdit[]; originals: TeamFile[] }) {
+  if (edits.length === 0) return null;
+  return (
+    <section aria-label="التعديلات على الملفات" className="space-y-3">
+      <div>
+        <h3 className="text-[15px] font-semibold text-rose-light">التعديلات على الملفات ({edits.length})</h3>
+        <p className="mt-0.5 text-xs text-ink-subtle">ما ينكتب شي على الجهاز إلا بزر الملف. بكل ملف «قبل التعديل» و«بعد التعديل»: الأحمر انحذف، والأزرق انضاف، والتظليل الأقوى هو اللي تغيّر داخل السطر.</p>
+      </div>
+      {edits.map((edit, i) => (
+        <EditCard key={`${edit.name}-${i}`} runId={runId} edit={edit} original={originals.find((f) => f.name === edit.name)?.content ?? ''} />
+      ))}
+    </section>
+  );
+}
+
+type WriteState = { kind: 'idle' | 'writing' | 'written' } | { kind: 'failed'; message: string };
+
+function EditCard({ runId, edit, original }: { runId: string; edit: TeamEdit; original: string }) {
+  const [state, setState] = useState<WriteState>({ kind: 'idle' });
+  const handle = handleFor(runId, edit.name);
+  const lines = useMemo(() => diffLines(original, edit.content), [original, edit.content]);
+  const added = lines.filter((l) => l.kind === 'add').length;
+  const removed = lines.filter((l) => l.kind === 'del').length;
+  const rows = useMemo(() => withContext(sideBySide(lines)), [lines]);
+
+  async function write() {
+    setState({ kind: 'writing' });
+    try {
+      await writeToDevice(handle!, original, edit.content);
+      setState({ kind: 'written' });
+    } catch (err) {
+      setState({ kind: 'failed', message: err instanceof Error ? err.message : String(err) });
+    }
+  }
+
+  return (
+    <div className="@container space-y-3 rounded-[14px] border border-neon-rose/45 bg-rose-night p-4">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <code dir="ltr" className="font-mono text-sm text-ink">{edit.name}</code>
+        <span dir="ltr" className="font-mono text-xs">
+          <span className="text-sky-light">+{added}</span> <span className="text-danger">−{removed}</span>
+        </span>
+      </div>
+      <BeforeAfter rows={rows} />
+      {state.kind === 'failed' && <ErrorMessage message={state.message} />}
+      <div className="flex flex-wrap items-center gap-2.5">
+        {handle && state.kind === 'written' && <span role="status" className="text-sm text-sky">✓ انكتب على الملف بالجهاز</span>}
+        {handle && state.kind !== 'written' && (
+          <button onClick={write} disabled={state.kind === 'writing'} className={primaryButton}>
+            {state.kind === 'writing' ? 'جاري الكتابة…' : 'اكتب على الملف'}
+          </button>
+        )}
+        <button onClick={() => download(edit.name, edit.content)} className={quietButton}>نزّل الملف</button>
+        {!handle && (
+          <span className="text-xs leading-5 text-ink-subtle">
+            الكتابة المباشرة بس لملف انختار أو انسحب من الجهاز بـ Chrome أو Edge، وبنفس الصفحة (بدون إعادة تحميل). هنا ينزل ويتبدّل باليد.
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// «قبل» و«بعد»: بالعرض الواسع عمودين («قبل» يمين)، وكل سطر مقابل نسخته.
+// بالضيق «قبل» فوق و«بعد» جوه. السطور اللي ما تغيّرت تنطوي
+const SIDES = [
+  { key: 'before', title: 'قبل التعديل' },
+  { key: 'after', title: 'بعد التعديل' },
+] as const;
+
+function BeforeAfter({ rows }: { rows: (SplitRow | Skip)[] }) {
+  const box = 'overflow-auto rounded-xl border border-line bg-jet font-mono text-xs leading-relaxed';
+  return (
+    <>
+      <div className={`hidden max-h-[480px] @2xl:block ${box}`}>
+        <div className="sticky top-0 z-10 grid grid-cols-2 border-b border-line bg-jet font-sans text-[11px] text-ink-subtle">
+          {SIDES.map(({ key, title }, k) => (
+            <p key={key} className={`px-3 py-1.5 ${k > 0 ? 'border-s border-line' : ''}`}>{title}</p>
+          ))}
+        </div>
+        {rows.map((row, i) =>
+          row.kind === 'skip' ? (
+            <SkipLine key={i} count={row.count} />
+          ) : (
+            <div key={i} className="grid grid-cols-2">
+              <Cell side={row.before} changed={row.kind === 'change'} which="before" />
+              <div className="border-s border-line">
+                <Cell side={row.after} changed={row.kind === 'change'} which="after" />
+              </div>
+            </div>
+          ),
+        )}
+      </div>
+      <div className="space-y-3 @2xl:hidden">
+        {SIDES.map(({ key, title }) => (
+          <div key={key}>
+            <p className="mb-1 text-[11px] text-ink-subtle">{title}</p>
+            <div className={`max-h-[320px] py-1 ${box}`}>
+              {rows.map((row, i) =>
+                row.kind === 'skip' ? (
+                  <SkipLine key={i} count={row.count} />
+                ) : (
+                  row[key] && <Cell key={i} side={row[key]} changed={row.kind === 'change'} which={key} />
+                ),
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function SkipLine({ count }: { count: number }) {
+  return <p className="border-y border-line/60 px-3 py-1 text-center font-sans text-ink-subtle">⋯ {count} سطر ما تغيّر</p>;
+}
+
+// سطر بجهة وحدة: رقمه، ونصه، واللي تغيّر داخله بـ <mark>. null = ما إله سطر بهالجهة (فراغ مقابل)
+function Cell({ side, changed, which }: { side: Side; changed: boolean; which: 'before' | 'after' }) {
+  if (!side) return <div aria-hidden className="h-full bg-line/25" />;
+  const before = which === 'before';
+  const tone = !changed ? 'text-ink-muted' : before ? 'bg-danger/10 text-danger' : 'bg-sky/10 text-sky-light';
+  return (
+    <div dir="ltr" className={`flex h-full ${tone}`}>
+      <span aria-hidden className="w-10 shrink-0 select-none pe-2.5 text-end text-ink-subtle">{side.no}</span>
+      <p className="min-w-0 flex-1 whitespace-pre-wrap break-all pe-3">
+        {changed && <span className="sr-only">{before ? 'انحذف: ' : 'انضاف: '}</span>}
+        {side.parts
+          ? side.parts.map((part, k) =>
+              part.changed ? (
+                <mark key={k} className={`rounded-sm text-inherit ${before ? 'bg-danger/35' : 'bg-sky/35'}`}>{part.text}</mark>
+              ) : (
+                part.text
+              ),
+            )
+          : side.text || ' '}
+      </p>
     </div>
   );
 }

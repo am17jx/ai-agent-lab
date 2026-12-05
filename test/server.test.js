@@ -192,6 +192,7 @@ test('POST /api/team: 202 ثم completed بالمحادثة، ويطلع بقا�
     team_planner: async () => { called++; return { roles: 'writer: يكتب' }; },
     team_lead: async (inputs) => (inputs.history.length === 0 ? { next: 'writer', task: 'اكتب' } : { next: 'done', result: 'النتيجة' }),
     team_member: async ({ task }) => ({ result: `كتبت: ${task}` }),
+    team_editor: async () => ({ files: null }),
   }));
 
   for (const body of [{ goal: '', size: 2 }, { goal: 'x', size: 9 }, { goal: 'x' }]) {
@@ -220,6 +221,7 @@ test('POST /api/team مع ملفات ورابط GitHub: الطلب الكبير 
     team_planner: async ({ files }) => { seen.push(files); return { roles: 'dev: يكتب' }; },
     team_lead: async () => ({ next: 'done', result: 'تم' }),
     team_member: async () => ({ result: 'x' }),
+    team_editor: async () => ({ files: null }),
   }), { fetch });
 
   const big = 'ب'.repeat(40_000); // 40 ألف حرف عربي ≈ 80kb، وثلاث ملفات تعدّي حد express الافتراضي

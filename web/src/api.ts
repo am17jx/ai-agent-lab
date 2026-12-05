@@ -77,6 +77,13 @@ export interface Step {
   files?: { name: string; chars: number }[]; // الملفات اللي استلمها الفريق (المحتوى بـ input)
   skippedFiles?: number; // ملفات نص من GitHub ما انأخذت لأن الحد خلص
   conversation?: TeamMessage[];
+  editor?: string; // بس إذا فيه ملفات: بعد done يكتب الملفات اللي تغيّرت (المخرج edits)
+}
+
+// ملف تغيّر بشغل الفريق: المحتوى الجديد كامل (بمخرج خطوة الفريق)
+export interface TeamEdit {
+  name: string;
+  content: string;
 }
 
 // ملف يرفعه المستخدم للفريق: نص بس

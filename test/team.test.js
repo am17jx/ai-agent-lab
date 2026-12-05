@@ -26,13 +26,14 @@ const MEMBERS = [{ id: 'developer', role: 'يكتب الكود' }, { id: 'tester
 const leadPlan = (decisions) => (inputs, n) => decisions[Math.min(n, decisions.length) - 1];
 
 // agents وهمية تسجل كل استدعاء. العضو يرجع دوره ومهمته، حتى نشوف منو اشتغل
-function teamAgents({ lead, roles = ROLES, member } = {}) {
+function teamAgents({ lead, roles = ROLES, member, editor } = {}) {
   const calls = [];
   const counts = {};
   const behaviour = {
     team_planner: () => ({ roles }),
     team_lead: lead,
     team_member: member ?? (({ role, task }) => ({ result: `${role}: ${task}` })),
+    team_editor: editor ?? (() => ({ files: null })),
   };
   const agents = Object.fromEntries(Object.entries(behaviour).map(([id, fn]) => [id, async (inputs) => {
     counts[id] = (counts[id] ?? 0) + 1;
@@ -114,6 +115,34 @@ describe('الفريق', () => {
     assert.equal(entry.conversation[0].from, 'system');
     assert.equal(entry.conversation[0].text, 'next غير مسموح: "designer". المسموح: developer، tester، done');
     assert.deepEqual(calls[2].inputs.history, [entry.conversation[0]], 'القائد يشوف الملاحظة بالجولة اللي بعدها');
+  });
+
+  test('مع ملفات: بعد done، team_editor يستلم الملفات والمحادثة كلها، و edits بيه بس اللي تغيّر. وبدون ملفات ما ينستدعى', async () => {
+    const runsDir = tmpRunsDir();
+    // 6 جولات أعضاء = 12 رسالة، أكثر من آخر 10 اللي يشوفها القائد
+    const plan = Array.from({ length: 6 }, (_, i) => ({ next: i % 2 ? 'tester' : 'developer', task: `مهمة ${i + 1}` }));
+    const { agents, calls } = teamAgents({
+      lead: leadPlan([...plan, { next: 'done', result: 'صلّحنا a.js' }]),
+      editor: () => ({ files: '<file name="a.js">\nlet a = 2;\n</file>\n\n<file name="b.js">\nlet b = 1;\n</file>\n\n<file name="new.js">\nx\n</file>' }),
+    });
+    const files = [{ name: 'a.js', content: 'let a = 1;' }, { name: 'b.js', content: 'let b = 1;' }];
+    const run = await play(agents, { goal: 'صلّح', size: 2, files }, runsDir);
+
+    assert.equal(run.status, 'completed');
+    assert.equal(calls.at(-1).agent, 'team_editor', 'آخر استدعاء، بعد done');
+    const editorInputs = calls.at(-1).inputs;
+    assert.equal(editorInputs.files, '<file name="a.js">\nlet a = 1;\n</file>\n\n<file name="b.js">\nlet b = 1;\n</file>');
+    assert.equal(editorInputs.result, 'صلّحنا a.js');
+    assert.equal(editorInputs.history.length, 13, 'المحادثة كلها مع رسالة done');
+    const [entry] = readLogs(runsDir)[0].steps;
+    assert.equal(entry.editor, 'team_editor');
+    assert.deepEqual(entry.output, { result: 'صلّحنا a.js', turns: 7, edits: [{ name: 'a.js', content: 'let a = 2;' }] }, 'b.js ما تغيّر، و new.js مو من الملفات');
+
+    const noFiles = teamAgents({ lead: leadPlan([{ next: 'done', result: 'تم' }]) });
+    const plain = await play(noFiles.agents);
+    assert.deepEqual(noFiles.calls.map((c) => c.agent), ['team_planner', 'team_lead']);
+    assert.deepEqual(plain.output, { result: 'تم', turns: 1 });
+    assert.equal(plain.steps[0].editor, undefined);
   });
 
   test('done بدون result، أو عضو بدون task: ملاحظة بالمحادثة، وما ينستدعى العضو، وما ينحفظ نص null', async () => {
