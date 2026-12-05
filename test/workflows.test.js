@@ -58,7 +58,7 @@ const INPUTS = { problem: 'دالة تحوّل الأرقام العربية ل�
 
 describe('ملفات workflows/', () => {
   // السجلات الحقيقية: workflow يستخدم Agent أو أداة مو موجودة ينكشف هنا
-  const realAgents = require('../agents/registry').agents;
+  const realAgents = require('../agents/registry').loadAgents();
   const realTools = require('../tools/registry').tools;
   const files = fs.readdirSync(WORKFLOWS_DIR).filter((f) => f.endsWith('.json'));
 

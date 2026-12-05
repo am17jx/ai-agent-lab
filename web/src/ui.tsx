@@ -85,6 +85,49 @@ export const field =
 
 export const labelText = 'block text-[13px] text-ink-muted';
 
+// أزرار النماذج الصغيرة: ✕ و ↑↓، و «+ حقل» بحدود متقطعة
+export const iconButton =
+  'flex size-9 items-center justify-center rounded-xl border border-line-strong bg-raised text-sm text-ink-muted transition-colors enabled:hover:text-ink disabled:opacity-30';
+export const dashedButton = 'rounded-xl border border-dashed px-3.5 py-2 text-[13px] transition-colors';
+
+// قسم بنموذج (بناء الـ workflow ونموذج الـ Agent): بطاقة بعنوان وسطر يشرحها
+export function Section({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
+  return (
+    <section className={`${card} flex flex-col gap-4`}>
+      <div>
+        <h2 className={cardTitle}>{title}</h2>
+        {note && <p className="mt-1 text-sm text-ink-subtle">{note}</p>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+export function TextField({ label, hint, value, onChange, ltr = false, small = false, disabled = false }: {
+  label: string;
+  hint?: string;
+  value: string;
+  onChange: (value: string) => void;
+  ltr?: boolean; // الـ id وأسماء الحقول إنجليزية
+  small?: boolean;
+  disabled?: boolean;
+}) {
+  return (
+    <label className={`space-y-1.5 ${labelText} ${small ? 'flex-[1_1_140px]' : 'block'}`}>
+      <span>{label}</span>
+      <input
+        type="text"
+        dir={ltr ? 'ltr' : 'auto'}
+        value={value}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.value)}
+        className={`${field} ${ltr ? 'font-mono' : ''}`}
+      />
+      {hint && <span className="block text-xs text-ink-subtle">{hint}</span>}
+    </label>
+  );
+}
+
 // كود (مثل مخرج الـ developer): monospace ومن اليسار لليمين. يُعرض كنص فقط، والمنصة ما تنفّذه
 export function CodeBlock({ code }: { code: string }) {
   return (

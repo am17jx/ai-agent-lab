@@ -1,17 +1,16 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { createWorkflow, type AgentInfo } from './api';
 import { NONE, buildWorkflow, builderProblems, sourceOk, type BuilderInput, type BuilderState } from './buildWorkflow';
 import { loadedOnce, usePolling } from './usePolling';
-import { LoadingLabel, ScreenTitle, Skeleton, card, cardTitle, field, labelText, linkButton, primaryButton } from './ui';
+import {
+  LoadingLabel, ScreenTitle, Section, Skeleton, TextField, card, cardTitle, dashedButton, field, iconButton, labelText, linkButton, primaryButton,
+} from './ui';
 
 type Props = { onBack: () => void; onSaved: () => void };
 
 const EMPTY: BuilderState = { id: '', name: '', description: '', inputs: [], steps: [], approval: true };
 const NEW_INPUT: BuilderInput = { name: '', label: '', type: 'text', required: true, options: '' };
 
-const iconButton =
-  'flex size-9 items-center justify-center rounded-xl border border-line-strong bg-raised text-sm text-ink-muted transition-colors enabled:hover:text-ink disabled:opacity-30';
-const dashedButton = 'rounded-xl border border-dashed px-3.5 py-2 text-[13px] transition-colors';
 
 // شاشة بناء workflow: تسلسل مستقيم من Agents، وكل مدخل يختار مصدره. المعاينة تعرض الـ JSON اللي ينحفظ
 export default function WorkflowBuilder({ onBack, onSaved }: Props) {
@@ -199,7 +198,7 @@ export default function WorkflowBuilder({ onBack, onSaved }: Props) {
             ) : (
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-[13px] text-ink-subtle">أضف Agent:</span>
-                {agents.filter((a) => !state.steps.some((s) => s.agent === a.id)).map((a) => (
+                {agents.filter((a) => a.active && !state.steps.some((s) => s.agent === a.id)).map((a) => (
                   <button key={a.id} onClick={() => addStep(a)} dir="ltr" className={`border-cerulean font-mono text-sky-light hover:bg-cerulean/15 ${dashedButton}`}>
                     + {a.id}
                   </button>
@@ -242,41 +241,6 @@ export default function WorkflowBuilder({ onBack, onSaved }: Props) {
         </aside>
       </div>
     </>
-  );
-}
-
-function Section({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
-  return (
-    <section className={`${card} flex flex-col gap-4`}>
-      <div>
-        <h2 className={cardTitle}>{title}</h2>
-        {note && <p className="mt-1 text-sm text-ink-subtle">{note}</p>}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-function TextField({ label, hint, value, onChange, ltr = false, small = false }: {
-  label: string;
-  hint?: string;
-  value: string;
-  onChange: (value: string) => void;
-  ltr?: boolean; // الـ id وأسماء الحقول إنجليزية
-  small?: boolean;
-}) {
-  return (
-    <label className={`space-y-1.5 ${labelText} ${small ? 'flex-[1_1_140px]' : 'block'}`}>
-      <span>{label}</span>
-      <input
-        type="text"
-        dir={ltr ? 'ltr' : 'auto'}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className={`${field} ${ltr ? 'font-mono' : ''}`}
-      />
-      {hint && <span className="block text-xs text-ink-subtle">{hint}</span>}
-    </label>
   );
 }
 

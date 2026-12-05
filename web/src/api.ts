@@ -32,12 +32,25 @@ export interface WorkflowDef extends WorkflowSummary {
   steps: WorkflowStepDef[];
 }
 
-// Agent من agents/config: مدخلاته (والاختياري منها required: false) ومخرجاته (output). لشاشة البناء
+// Agent بقائمة GET /api/agents: مدخلاته (والاختياري منها required: false) ومخرجاته، والـ workflows اللي تستخدمه
 export interface AgentInfo {
   id: string;
   description: string;
+  active: boolean; // المعطّل ما يطلع بشاشة البناء
   inputs: { name: string; required: boolean }[];
   outputs: string[];
+  workflows: string[]; // أسماء
+}
+
+// ملف إعدادات Agent كامل، مثل agents/config/<id>.json
+export interface AgentConfig {
+  id: string;
+  description: string;
+  active?: boolean; // ما فيه حذف: بدله false
+  instructions: string;
+  prompt: string;
+  inputs: Record<string, { required: boolean }>;
+  output: Record<string, { type: 'string' | 'boolean'; enum?: string[]; nullable?: boolean }>;
 }
 
 export interface RunSummary {
@@ -95,18 +108,27 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 
 export const getJson = <T>(url: string) => request<T>(url);
 
-const postJson = <T>(url: string, body: unknown) =>
+const sendJson = <T>(method: 'POST' | 'PUT', url: string, body: unknown) =>
   request<T>(url, {
-    method: 'POST',
+    method,
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
   });
+const postJson = <T>(url: string, body: unknown) => sendJson<T>('POST', url, body);
 
 export const createRun = (workflowId: string, inputs: Record<string, string>) =>
   postJson<{ runId: string }>(`/api/workflows/${workflowId}/runs`, { inputs });
 
 // تعريف جديد من شاشة البناء. 400 مع قائمة الأخطاء، أو 409 إذا الـ id موجود
 export const createWorkflow = (def: unknown) => postJson<{ id: string }>('/api/workflows', def);
+
+// Agent جديد أو تعديل موجود. الخطأ (400 أو 409) رسالته من السيرفر
+export const createAgent = (config: AgentConfig) => postJson<{ id: string }>('/api/agents', config);
+export const updateAgent = (config: AgentConfig) => sendJson<{ id: string }>('PUT', `/api/agents/${config.id}`, config);
+
+// يشغّل الـ Agent المحفوظ لوحده ويرجع مخرجه. ما ينحفظ بالتنفيذات
+export const testAgent = (id: string, inputs: Record<string, string>) =>
+  postJson<{ output: Record<string, unknown> }>(`/api/agents/${id}/test`, { inputs });
 
 // hash: البصمة من run.pendingApproval. إذا الرد تغيّر من وقت العرض، السيرفر يرجع 409
 export const decideRun = (runId: string, decision: Decision, comment: string, hash: string) =>

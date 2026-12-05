@@ -5,7 +5,8 @@ const express = require('express');
 const { runWorkflow, resumeRun, pendingApproval, loadRegistries } = require('./lib/engine');
 const { loadRun, listRuns } = require('./lib/runLogger');
 const { loadWorkflow, listWorkflows, saveWorkflow } = require('./lib/workflows');
-const { configs: agentConfigs } = require('./agents/registry');
+const { loadAgentConfig, listAgentConfigs, saveAgentConfig } = require('./agents/registry');
+const { runConfiguredAgent } = require('./lib/configuredAgent');
 const { currentUser } = require('./lib/approval');
 
 const HOST = '127.0.0.1';
@@ -13,14 +14,25 @@ const ACTIONS = { approve: 'approved', reject: 'rejected' }; // نفس decide.js
 const STATUS_BY_CODE = {
   INVALID_INPUT: 400,
   INVALID_WORKFLOW: 400,
+  INVALID_AGENT: 400,
   RUN_NOT_FOUND: 404,
   WORKFLOW_NOT_FOUND: 404,
+  AGENT_NOT_FOUND: 404,
   NOT_WAITING_APPROVAL: 409,
   HASH_MISMATCH: 409,
   WORKFLOW_EXISTS: 409,
+  AGENT_EXISTS: 409,
 };
 
 const isNonEmptyString = (v) => typeof v === 'string' && v.trim() !== '';
+const isPlainObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
+const invalid = (code, message) => Object.assign(new Error(message), { code });
+
+// أسماء الـ workflows اللي تستخدم الـ Agent: بخطوة agent، أو ضمن allowed_agents (الـ Handoff)
+const workflowsUsing = (agentId, workflows) =>
+  workflows
+    .filter((wf) => wf.steps.some((step) => step.agent === agentId || step.allowed_agents?.includes(agentId)))
+    .map((wf) => wf.name);
 
 // أول 80 حرف من أول مدخل (بترتيب inputs الـ workflow)، للقائمة
 function inputPreview(run) {
@@ -37,23 +49,62 @@ function withApproval(run) {
 }
 
 // engineOptions: نفس إعدادات المحرك (agents, tools, runsDir, log). الاختبارات تمرر agents وهمية،
-// و workflowsDir (مجلد مؤقت بدل workflows/)
+// و workflowsDir و agentsDir (مجلدات مؤقتة بدل workflows/ و agents/config/)، و askClaude وهمي لتجربة الـ Agent
 function createApp(engineOptions = {}) {
   const log = engineOptions.log ?? console.log;
-  const { workflowsDir } = engineOptions;
+  const { workflowsDir, agentsDir } = engineOptions;
+  const askClaude = engineOptions.askClaude ?? require('./lib/askClaude').askClaude;
   const app = express();
   app.use(express.json());
 
-  // كل Agent: مدخلاته (والاختياري منها) ومخرجاته. لشاشة بناء الـ workflow
+  // كل Agent: مدخلاته (والاختياري منها) ومخرجاته، والـ workflows اللي تستخدمه. لشاشة الـ Agents وشاشة البناء
   app.get('/api/agents', (req, res) => {
+    const workflows = listWorkflows(workflowsDir);
     res.json(
-      agentConfigs.map((c) => ({
+      listAgentConfigs(agentsDir).map((c) => ({
         id: c.id,
         description: c.description,
+        active: c.active !== false,
         inputs: Object.entries(c.inputs).map(([name, spec]) => ({ name, required: spec.required })),
         outputs: Object.keys(c.output),
+        workflows: workflowsUsing(c.id, workflows),
       }))
     );
+  });
+
+  // الإعدادات كاملة (لنموذج التعديل)
+  app.get('/api/agents/:id', (req, res) => {
+    res.json(loadAgentConfig(req.params.id, agentsDir));
+  });
+
+  // Agent جديد: 201، أو 400 (إعدادات غلط)، أو 409 إذا الـ id موجود
+  app.post('/api/agents', (req, res) => {
+    saveAgentConfig(req.body, { create: true }, agentsDir);
+    res.status(201).json({ id: req.body.id });
+  });
+
+  // تعديل: 404 إذا مو موجود. الـ id ما يتغير. ما فيه حذف: بدله active: false
+  app.put('/api/agents/:id', (req, res) => {
+    loadAgentConfig(req.params.id, agentsDir);
+    if (req.body?.id !== req.params.id) throw invalid('INVALID_AGENT', `الـ id ما يتغير بالتعديل: لازم يبقى "${req.params.id}"`);
+    saveAgentConfig(req.body, { create: false }, agentsDir);
+    res.json({ id: req.params.id });
+  });
+
+  // يشغّل الـ Agent لوحده ويرجع المخرج مباشرة: بدون تنفيذ، فما ينحفظ شي بـ runs/.
+  // المدخل الفاضي يصير null إذا اختياري، والمطلوب لازم يجي
+  app.post('/api/agents/:id/test', async (req, res) => {
+    const config = loadAgentConfig(req.params.id, agentsDir);
+    const given = req.body?.inputs;
+    if (!isPlainObject(given)) throw invalid('INVALID_INPUT', 'المطلوب: inputs (كائن)، مثل {"text": "..."}');
+    const inputs = {};
+    for (const [name, spec] of Object.entries(config.inputs)) {
+      const value = given[name];
+      const empty = value === undefined || value === null || (typeof value === 'string' && !value.trim());
+      if (empty && spec.required) throw invalid('INVALID_INPUT', `المدخل مطلوب: ${name}`);
+      inputs[name] = empty ? null : value;
+    }
+    res.json({ output: await runConfiguredAgent(config, inputs, { askClaude }) });
   });
 
   app.get('/api/workflows', (req, res) => {

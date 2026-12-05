@@ -9,12 +9,18 @@ import RunList from './RunList';
 import Approvals from './Approvals';
 import RunDetails from './RunDetails';
 import WorkflowBuilder from './WorkflowBuilder';
+import Agents from './Agents';
+import AgentForm from './AgentForm';
 import ShaderBackground from './ShaderBackground';
 
-export type Screen = 'home' | 'workflows' | 'builder' | 'run' | 'runs' | 'approvals';
+export type Screen = 'home' | 'agents' | 'agent' | 'workflows' | 'builder' | 'run' | 'runs' | 'approvals';
+
+// شاشات فرعية: البناء جزء من الـ Workflows، ونموذج الـ Agent جزء من الـ Agents
+const PARENT: Partial<Record<Screen, Screen>> = { builder: 'workflows', agent: 'agents' };
 
 const NAV: { screen: Screen; label: string }[] = [
   { screen: 'home', label: 'الرئيسية' },
+  { screen: 'agents', label: 'الـ Agents' },
   { screen: 'workflows', label: 'الـ Workflows' },
   { screen: 'run', label: 'تشغيل جديد' },
   { screen: 'runs', label: 'التنفيذات' },
@@ -26,6 +32,7 @@ export default function App() {
   const [screen, setScreen] = useState<Screen>('home');
   const [selectedWorkflow, setSelectedWorkflow] = useState<string | null>(null); // بشاشة التشغيل
   const [openRunId, setOpenRunId] = useState<string | null>(null);
+  const [agentId, setAgentId] = useState<string | null>(null); // بنموذج الـ Agent: null يعني جديد
 
   // التنفيذات تتحدث كل 3 ثواني، وتستخدمها الرئيسية والقائمة والموافقات وعدّاد القائمة الجانبية
   const runs = usePolling<RunSummary[]>('/api/runs');
@@ -41,6 +48,11 @@ export default function App() {
   function startRun(workflowId: string) {
     setSelectedWorkflow(workflowId);
     go('run');
+  }
+
+  function openAgent(id: string | null) {
+    setAgentId(id);
+    go('agent');
   }
 
   function workflowSaved() {
@@ -64,7 +76,7 @@ export default function App() {
         {/* relative: نص القارئ الصوتي (sr-only) يبقى داخل القائمة اللي تتمرر على الموبايل، وما يوسّع الصفحة */}
         <ul className="relative flex gap-1 overflow-x-auto md:flex-col md:overflow-visible">
           {NAV.map((item) => {
-            const active = item.screen === (screen === 'builder' ? 'workflows' : screen); // البناء جزء من الـ Workflows
+            const active = item.screen === (PARENT[screen] ?? screen);
             return (
               <li key={item.screen} className="shrink-0">
                 <button
@@ -104,6 +116,8 @@ export default function App() {
             {screen === 'home' && (
               <Home runs={runs.data} workflows={workflows.data} offline={offline} onGo={go} onOpen={setOpenRunId} />
             )}
+            {screen === 'agents' && <Agents onOpen={openAgent} onNew={() => openAgent(null)} />}
+            {screen === 'agent' && <AgentForm agentId={agentId} onBack={() => go('agents')} onSaved={() => go('agents')} />}
             {screen === 'workflows' && (
               <Workflows workflows={workflows.data} offline={offline} onRun={startRun} onNew={() => go('builder')} />
             )}
