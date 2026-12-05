@@ -1,0 +1,142 @@
+// سيرفر HTTP بسيط فوق المحرك. يسمع على 127.0.0.1 فقط (مو على الشبكة)، وبدون cors:
+// الواجهة توصله عن طريق proxy من Vite.
+// الاستخدام: node server.js   (المنفذ من PORT، الافتراضي 3000)
+const express = require('express');
+const { runWorkflow, resumeRun, pendingApproval, loadRegistries } = require('./lib/engine');
+const { loadRun, listRuns } = require('./lib/runLogger');
+const { loadWorkflow, listWorkflows, saveWorkflow } = require('./lib/workflows');
+const { configs: agentConfigs } = require('./agents/registry');
+const { currentUser } = require('./lib/approval');
+
+const HOST = '127.0.0.1';
+const ACTIONS = { approve: 'approved', reject: 'rejected' }; // نفس decide.js
+const STATUS_BY_CODE = {
+  INVALID_INPUT: 400,
+  INVALID_WORKFLOW: 400,
+  RUN_NOT_FOUND: 404,
+  WORKFLOW_NOT_FOUND: 404,
+  NOT_WAITING_APPROVAL: 409,
+  HASH_MISMATCH: 409,
+  WORKFLOW_EXISTS: 409,
+};
+
+const isNonEmptyString = (v) => typeof v === 'string' && v.trim() !== '';
+
+// أول 80 حرف من أول مدخل (بترتيب inputs الـ workflow)، للقائمة
+function inputPreview(run) {
+  const input = run.input ?? {};
+  const key = Object.keys(run.definition?.inputs ?? input).find((k) => input[k] !== undefined && input[k] !== null);
+  return Array.from(String(key === undefined ? '' : input[key])).slice(0, 80).join('');
+}
+
+// التنفيذ كامل. وإذا كان بانتظار قرار نضيف الرد وبصمته، لأن القرار ما ينقبل بدون البصمة
+function withApproval(run) {
+  if (run.status !== 'waiting_approval') return run;
+  const { step, inputs, hash } = pendingApproval(run);
+  return { ...run, pendingApproval: { stepId: step.id, inputs, hash } };
+}
+
+// engineOptions: نفس إعدادات المحرك (agents, tools, runsDir, log). الاختبارات تمرر agents وهمية،
+// و workflowsDir (مجلد مؤقت بدل workflows/)
+function createApp(engineOptions = {}) {
+  const log = engineOptions.log ?? console.log;
+  const { workflowsDir } = engineOptions;
+  const app = express();
+  app.use(express.json());
+
+  // كل Agent: مدخلاته (من {{inputs.x}} بالقالب) ومخرجاته (من output). لشاشة بناء الـ workflow
+  app.get('/api/agents', (req, res) => {
+    res.json(
+      agentConfigs.map((c) => ({
+        id: c.id,
+        description: c.description,
+        inputs: [...new Set([...c.prompt.matchAll(/\{\{\s*inputs\.(\w+)\s*\}\}/g)].map((m) => m[1]))],
+        outputs: Object.keys(c.output),
+      }))
+    );
+  });
+
+  app.get('/api/workflows', (req, res) => {
+    res.json(listWorkflows(workflowsDir).map(({ id, name, description, inputs }) => ({ id, name, description, inputs })));
+  });
+
+  // workflow جديد من شاشة البناء: 201، أو 400 مع قائمة الأخطاء، أو 409 إذا الـ id موجود
+  app.post('/api/workflows', (req, res) => {
+    const def = req.body;
+    saveWorkflow(def, loadRegistries(def, engineOptions), workflowsDir);
+    res.status(201).json({ id: def.id });
+  });
+
+  // التعريف كامل (مع الخطوات)
+  app.get('/api/workflows/:id', (req, res) => {
+    res.json(loadWorkflow(req.params.id, workflowsDir));
+  });
+
+  app.post('/api/workflows/:id/runs', async (req, res) => {
+    const def = loadWorkflow(req.params.id, workflowsDir);
+
+    // بدون approve: يتوقف عند الموافقة بحالة waiting_approval (مثل --no-wait).
+    // ننتظر بس لحد ما ينحفظ السجل (onStart)، مو لحد ما تخلص الوكلاء.
+    // المحرك يتحقق من المدخلات قبل onStart: الدخل الغلط يرجع 400 (INVALID_INPUT)
+    let started = false;
+    const run = await new Promise((resolve, reject) => {
+      const onStart = (r) => { started = true; resolve(r); };
+      runWorkflow(def, req.body?.inputs, { ...engineOptions, onStart }).catch((err) => {
+        if (!started) return reject(err);
+        log(`فشل التنفيذ: ${err.message}`); // الفشل بعد البداية محفوظ بالسجل بحالة failed
+      });
+    });
+    res.status(202).json({ runId: run.id });
+  });
+
+  app.get('/api/runs', (req, res) => {
+    const { runs } = listRuns(engineOptions.runsDir);
+    res.json(
+      runs
+        .sort((a, b) => String(b.startedAt).localeCompare(String(a.startedAt))) // الأحدث أولًا
+        .map((run) => ({
+          id: run.id,
+          status: run.status,
+          startedAt: run.startedAt,
+          workflow: run.workflow, // اسم الـ workflow
+          preview: inputPreview(run),
+        }))
+    );
+  });
+
+  app.get('/api/runs/:id', (req, res) => {
+    res.json(withApproval(loadRun(req.params.id, engineOptions.runsDir)));
+  });
+
+  app.post('/api/runs/:id/decision', async (req, res) => {
+    const { decision, comment = '', hash } = req.body ?? {};
+    if (!Object.hasOwn(ACTIONS, decision) || !isNonEmptyString(hash) || typeof comment !== 'string') {
+      return res.status(400).json({ error: 'المطلوب: decision (approve أو reject) و hash، و comment نص اختياري' });
+    }
+    // نفس decide.js: decidedBy = مستخدم نظام التشغيل اللي شغّل السيرفر (ما في تسجيل دخول)
+    const run = await resumeRun(
+      req.params.id,
+      { decision: ACTIONS[decision], hash, comment, decidedBy: currentUser() },
+      engineOptions
+    );
+    res.json(withApproval(run));
+  });
+
+  // كل الأخطاء JSON. err.status يجي من express.json (مثل 400 لـ JSON مكسور).
+  // errors: قائمة أخطاء تعريف الـ workflow (INVALID_WORKFLOW)
+  app.use((err, req, res, next) => {
+    res.status(STATUS_BY_CODE[err.code] ?? err.status ?? 500).json({ error: err.message, errors: err.errors });
+  });
+
+  return app;
+}
+
+if (require.main === module) {
+  const port = Number(process.env.PORT) || 3000;
+  createApp().listen(port, HOST, (err) => {
+    if (err) throw err;
+    console.log(`السيرفر يسمع على http://${HOST}:${port}`);
+  });
+}
+
+module.exports = { createApp };

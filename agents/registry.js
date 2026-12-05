@@ -8,9 +8,11 @@ const { runConfiguredAgent } = require('../lib/configuredAgent');
 const CONFIG_DIR = path.join(__dirname, 'config');
 
 const agents = {};
+const configs = []; // الإعدادات نفسها، لشاشة بناء الـ workflow (GET /api/agents)
 for (const file of fs.readdirSync(CONFIG_DIR).filter((f) => f.endsWith('.json'))) {
   const config = JSON.parse(fs.readFileSync(path.join(CONFIG_DIR, file), 'utf8'));
   agents[config.id] = (inputs) => runConfiguredAgent(config, inputs, { askClaude });
+  configs.push(config);
 }
 
-module.exports = { agents };
+module.exports = { agents, configs };

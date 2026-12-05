@@ -1,0 +1,113 @@
+// أنواع ردود السيرفر (server.js) والطلبات عليه. الطلبات على /api تمر من proxy الـ Vite
+
+export type RunStatus = 'running' | 'waiting_approval' | 'completed' | 'rejected' | 'failed';
+export type StepStatus = 'running' | 'succeeded' | 'failed';
+
+// حقل تشغيل من inputs الـ workflow
+export interface InputSpec {
+  label: string;
+  type: 'text' | 'textarea' | 'select';
+  required?: boolean;
+  options?: string[]; // للـ select
+}
+
+export interface WorkflowSummary {
+  id: string;
+  name: string;
+  description: string;
+  inputs: Record<string, InputSpec>;
+}
+
+// خطوة من تعريف الـ workflow (للرسم بشاشة الـ Workflows)
+export interface WorkflowStepDef {
+  id: string;
+  type?: 'agent' | 'tool' | 'human_approval';
+  agent?: string; // ممكن يكون متغير، مثل {{steps.router.agent}}
+  tool?: string;
+  allowed_agents?: string[];
+  next?: string | { then?: string; else?: string };
+}
+
+export interface WorkflowDef extends WorkflowSummary {
+  steps: WorkflowStepDef[];
+}
+
+// Agent من agents/config: مدخلاته ({{inputs.x}} بالقالب) ومخرجاته (output). لشاشة البناء
+export interface AgentInfo {
+  id: string;
+  description: string;
+  inputs: string[];
+  outputs: string[];
+}
+
+export interface RunSummary {
+  id: string;
+  status: RunStatus;
+  startedAt: string;
+  workflow: string; // اسم الـ workflow
+  preview: string; // أول 80 حرف من أول مدخل
+}
+
+export interface Step {
+  name: string;
+  status: StepStatus;
+  input: unknown;
+  output: unknown;
+  error: string | null;
+  startedAt: string;
+  finishedAt: string | null;
+}
+
+export interface Run {
+  id: string;
+  status: RunStatus;
+  workflow: string;
+  input: Record<string, unknown>;
+  definition?: { inputs?: Record<string, InputSpec>; steps?: WorkflowStepDef[] }; // نسخة التعريف وقت التشغيل
+  error: string | null;
+  startedAt: string;
+  finishedAt: string | null;
+  steps: Step[];
+  // بس لما الحالة waiting_approval: اللي ينتظر قرار (مثل { reply } أو { code, explanation })، وبصمته (لازمة للقرار)
+  pendingApproval?: { stepId: string; inputs: Record<string, unknown>; hash: string };
+}
+
+export type Decision = 'approve' | 'reject';
+
+const SERVER_DOWN = 'تعذّر الاتصال بالسيرفر. تأكد أن node server.js شغّال.';
+
+async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(url, init);
+  } catch {
+    throw new Error(SERVER_DOWN);
+  }
+  // السيرفر يرجع JSON دائمًا. إذا كان مطفي، الـ proxy يرجع رد خطأ مو JSON
+  if (!res.headers.get('content-type')?.includes('application/json')) {
+    throw new Error(SERVER_DOWN);
+  }
+  const body = await res.json();
+  // errors: قائمة أخطاء تعريف الـ workflow (لما يرجع 400 من POST /api/workflows)
+  if (!res.ok) throw Object.assign(new Error(body.error ?? `خطأ من السيرفر (${res.status})`), { errors: body.errors });
+  return body as T;
+}
+
+export const getJson = <T>(url: string) => request<T>(url);
+
+const postJson = <T>(url: string, body: unknown) =>
+  request<T>(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+export const createRun = (workflowId: string, inputs: Record<string, string>) =>
+  postJson<{ runId: string }>(`/api/workflows/${workflowId}/runs`, { inputs });
+
+// تعريف جديد من شاشة البناء. 400 مع قائمة الأخطاء، أو 409 إذا الـ id موجود
+export const createWorkflow = (def: unknown) => postJson<{ id: string }>('/api/workflows', def);
+
+// hash: البصمة من run.pendingApproval. إذا الرد تغيّر من وقت العرض، السيرفر يرجع 409
+export const decideRun = (runId: string, decision: Decision, comment: string, hash: string) =>
+  postJson<Run>(`/api/runs/${runId}/decision`, { decision, comment, hash });

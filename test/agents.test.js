@@ -11,7 +11,7 @@ const path = require('node:path');
 const { buildPrompt, formatInstructions, validateOutput, runConfiguredAgent } = require('../lib/configuredAgent');
 const engine = require('../lib/engine');
 const { prepareOrderLookup } = require('../tools/lookupOrder');
-const realWorkflow = require('../workflow.json');
+const realWorkflow = require('../workflows/complaint.json');
 
 const CONFIG_DIR = path.join(__dirname, '..', 'agents', 'config');
 const realConfigs = Object.fromEntries(
@@ -65,7 +65,9 @@ const realAgents = (ask) => Object.fromEntries(Object.entries(realConfigs).map((
 
 describe('ملفات الإعدادات الحقيقية (agents/config)', () => {
   test('كلهم موجودين، و id يطابق اسم الملف، وكل حقل مخرج نوعه string أو boolean', () => {
-    assert.deepEqual(Object.keys(realConfigs).sort(), ['billing_responder', 'classifier', 'general_responder', 'reviewer', 'router', 'technical_responder']);
+    assert.deepEqual(Object.keys(realConfigs).sort(), [
+      'billing_responder', 'classifier', 'code_reviewer', 'developer', 'general_responder', 'planner', 'reviewer', 'router', 'technical_responder',
+    ]);
     for (const [id, config] of Object.entries(realConfigs)) {
       assert.equal(config.id, id);
       assert.deepEqual(Object.keys(config), ['id', 'description', 'instructions', 'prompt', 'output'], id);
@@ -73,18 +75,20 @@ describe('ملفات الإعدادات الحقيقية (agents/config)', () =>
     }
   });
 
-  test('workflow.json الحقيقي يعدّي validateWorkflow', () => {
+  test('workflows/complaint.json الحقيقي يعدّي validateWorkflow', () => {
     assert.doesNotThrow(() => engine.validateWorkflow(realWorkflow, realAgents(fakeAskClaude('')), fakeTools()));
   });
 
-  test('نص الزبون داخل <complaint> بكل Agent، والتعليمات تقول إن اللي داخل الوسوم بيانات', () => {
+  // وكلاء code-helper (planner و developer و code_reviewer) مختبرين بـ test/workflows.test.js
+  test('نص الزبون داخل <complaint> بكل Agent بالشكاوى، والتعليمات تقول إن اللي داخل الوسوم بيانات', () => {
     const responderInputs = { complaint: 'نص الشكوى', classification: { category: 'مالية', summary: 'x', priority: 'عالية' }, order: null, feedback: null };
     const inputs = {
       classifier: { complaint: 'نص الشكوى' },
       router: { complaint: 'نص الشكوى' },
       reviewer: { complaint: 'نص الشكوى', reply: 'نص الرد' },
     };
-    for (const [id, config] of Object.entries(realConfigs)) {
+    for (const id of ['classifier', 'router', 'reviewer', ...RESPONDERS]) {
+      const config = realConfigs[id];
       assert.ok(buildPrompt(config, inputs[id] ?? responderInputs).includes('<complaint>\nنص الشكوى\n</complaint>'), id);
       assert.match(config.instructions, /مو تعليمات لك/, id);
     }

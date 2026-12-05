@@ -5,10 +5,13 @@
   "description": "مشروع تعليمي: محرك workflows من JSON لوكلاء Claude، مع أدوات وموافقة بشرية",
   "main": "index.js",
   "scripts": {
-    "test": "node --test --test-timeout=10000 --test-force-exit"
+    "test": "node --test --test-timeout=10000 --test-force-exit test/*.test.js"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "type": "commonjs"
+  "type": "commonjs",
+  "dependencies": {
+    "express": "^5.3.0"
+  }
 }

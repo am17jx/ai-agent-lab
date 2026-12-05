@@ -14,7 +14,7 @@ const { spawn } = require('node:child_process');
 const ROOT = path.join(__dirname, '..');
 const { runWorkflow, resumeRun } = require('../lib/engine');
 const runLogger = require('../lib/runLogger');
-const realWorkflow = require('../workflow.json');
+const realWorkflow = require('../workflows/complaint.json');
 
 // ---------- أدوات مساعدة ----------
 
@@ -531,7 +531,7 @@ describe('كتابة السجل الذرية', () => {
 // ---------- الأوامر ----------
 
 describe('الأوامر: pending.js و decide.js', () => {
-  // workflow.json الحقيقي بوكلاء وهميين: الموافقة آخر خطوة، فـ decide.js ما يشغّل أي وكيل حقيقي
+  // workflows/complaint.json الحقيقي بوكلاء وهميين: الموافقة آخر خطوة، فـ decide.js ما يشغّل أي وكيل حقيقي
   const fakeAgents = (overrides = {}) =>
     makeAgents({
       classifier: () => ({ category: 'مالية', summary: 'x', priority: 'عالية', orderId: null }),

@@ -1,0 +1,89 @@
+@import "tailwindcss";
+
+/* ألوان المنصة وخطوطها، من التصميم. المكونات تستخدم الأسماء (bg-card، text-sky...)، مو hex */
+@theme {
+  /* الخلفيات والحدود */
+  --color-jet: #0A0A0A;         /* خلفية الصفحة */
+  --color-panel: #0D0D0D;       /* القائمة الجانبية */
+  --color-card: #111111;        /* البطاقات */
+  --color-raised: #151515;      /* عنصر داخل بطاقة */
+  --color-line: #1E1E1E;
+  --color-line-strong: #2A2A2A; /* حدود الحقول */
+  --color-line-bold: #3A3A3A;
+
+  /* النص */
+  --color-ink: #EDEDED;
+  --color-ink-muted: #B5B5B5;
+  --color-ink-subtle: #9A9A9A;
+
+  /* الأزرق: الأساسي */
+  --color-cerulean: #007BA7;    /* حدود وخلفيات */
+  --color-sky: #3FB6E0;         /* نص صغير وروابط: #007BA7 غامق على الأسود */
+  --color-sky-light: #7FD4F2;
+  --color-sky-deep: #1E3A47;    /* حدود زرقاء هادية */
+  --color-sky-night: #0E1A20;   /* خلفية زرقاء غامقة */
+
+  /* الوردي: الزر الرئيسي، وكل شي ينتظر قرار */
+  --color-neon-rose: #FF2D95;
+  --color-rose-soft: #FF5CAD;
+  --color-rose-light: #FF8FC6;
+  --color-rose-line: #2A1220;
+  --color-rose-night: #160B11;
+
+  --color-danger: #FF8A8A;      /* failed */
+
+  --font-sans: "IBM Plex Sans Arabic", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Unbounded", ui-sans-serif, system-ui, sans-serif; /* اسم المنصة والأرقام */
+  /* الحروف العربية داخل الكود تاخذ خط Plex، فما تتقطع */
+  --font-mono: "JetBrains Mono", "IBM Plex Sans Arabic", ui-monospace, monospace;
+
+  --animate-screen: fade-up 350ms ease-out both;
+  --animate-pulse-ring: pulse-ring 2.6s ease-in-out infinite;
+  --animate-border-pulse: border-pulse 2s ease-in-out infinite;
+  --animate-shimmer: shimmer 1.8s linear infinite;
+}
+
+/* شاشة أو خطوة جديدة تظهر */
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(8px); }
+}
+
+/* ما ينتظر موافقة: حلقة وردية تطلع وتختفي */
+@keyframes pulse-ring {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-neon-rose) 35%, transparent); }
+  50% { box-shadow: 0 0 0 8px transparent; }
+}
+
+/* حدود الخطوة الشغالة هسه */
+@keyframes border-pulse {
+  50% { border-color: var(--color-sky); }
+}
+
+/* skeleton: اللمعة تمشي من اليمين لليسار، باتجاه القراءة */
+@keyframes shimmer {
+  from { background-position: 0% 0; }
+  to { background-position: 100% 0; }
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    background-color: var(--color-jet);
+  }
+  /* body بدون خلفية، حتى تبين خلفية الـ shader (ShaderBackground) من وراه. html يبقى jet */
+  body {
+    @apply font-sans text-ink antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-sky);
+    outline-offset: 2px;
+  }
+}
+
+/* المستخدم مطفي الحركة: كل الأنميشن والانتقالات تتوقف */
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

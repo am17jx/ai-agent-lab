@@ -1,0 +1,252 @@
+// اختبارات السيرفر: fetch على سيرفر حقيقي بمنفذ عشوائي، بوكلاء وهميين وملفات workflows/ الحقيقية.
+// حماية: لو تسرّب وكيل حقيقي، يفشل لأن أمر claude غير موجود بالـ PATH
+process.env.PATH = '';
+
+const { test, after } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const { once } = require('node:events');
+
+const { createApp } = require('../server');
+const { runWorkflow } = require('../lib/engine');
+const realWorkflow = require('../workflows/complaint.json');
+
+// ---------- أدوات مساعدة ----------
+
+const cleanups = [];
+after(async () => { for (const fn of cleanups) await fn(); });
+
+// وكلاء الـ workflowين. الـ classifier يرجع orderId: null، فأداة الطلبات ما تشتغل
+function makeAgents(overrides = {}) {
+  return {
+    classifier: async () => ({ category: 'مالية', summary: 'x', priority: 'عالية', orderId: null }),
+    router: async () => ({ agent: 'general_responder', reason: '' }),
+    billing_responder: async () => ({ reply: 'رد تجريبي' }),
+    technical_responder: async () => ({ reply: 'رد تجريبي' }),
+    general_responder: async () => ({ reply: 'رد تجريبي' }),
+    reviewer: async () => ({ approved: true, notes: '' }),
+    planner: async () => ({ plan: '1. اقرأ الرقم' }),
+    developer: async () => ({ code: 'const isEven = (n) => n % 2 === 0;', explanation: 'يرجع true للزوجي' }),
+    code_reviewer: async () => ({ approved: true, notes: 'تمام' }),
+    ...overrides,
+  };
+}
+const tools = { lookupOrder: { run: async () => { throw new Error('الأداة ما المفروض تنستدعى'); } } };
+
+async function startServer(agents = makeAgents(), extra = {}) {
+  const runsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'server-test-'));
+  const engineOptions = { agents, tools, runsDir, log() {}, ...extra };
+  const server = createApp(engineOptions).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  cleanups.push(async () => {
+    server.closeAllConnections();
+    server.close();
+    fs.rmSync(runsDir, { recursive: true, force: true });
+  });
+  return { base: `http://127.0.0.1:${server.address().port}`, engineOptions };
+}
+
+async function request(base, method, url, body) {
+  const res = await fetch(base + url, {
+    method,
+    headers: body === undefined ? {} : { 'content-type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  // مسار غير معرّف يرجع صفحة 404 من Express (مو JSON)
+  const isJson = res.headers.get('content-type')?.includes('application/json');
+  return { status: res.status, body: isJson ? await res.json() : await res.text() };
+}
+
+// يسأل عن التنفيذ لحد ما توصل حالته للمطلوبة (أو تمر 3 ثواني)
+async function waitForStatus(base, id, status) {
+  const deadline = Date.now() + 3000;
+  for (;;) {
+    const { body } = await request(base, 'GET', `/api/runs/${id}`);
+    if (body.status === status) return body;
+    if (Date.now() > deadline) throw new Error(`التنفيذ ما وصل ${status} (الحالة: ${body.status})`);
+    await new Promise((r) => setTimeout(r, 20));
+  }
+}
+
+// ---------- الاختبارات ----------
+
+const runComplaint = (base, complaint) => request(base, 'POST', '/api/workflows/complaint/runs', { inputs: { complaint } });
+
+test('GET /api/workflows: القائمة بـ id و name و description و inputs، والتعريف الكامل بـ :id', async () => {
+  const { base } = await startServer();
+  const list = await request(base, 'GET', '/api/workflows');
+  assert.equal(list.status, 200);
+  assert.deepEqual(list.body.map((w) => w.id), ['code-helper', 'complaint']);
+  for (const w of list.body) assert.deepEqual(Object.keys(w), ['id', 'name', 'description', 'inputs']);
+  assert.deepEqual(list.body[1].inputs, { complaint: { label: 'نص الشكوى', type: 'textarea', required: true } });
+
+  const one = await request(base, 'GET', '/api/workflows/code-helper');
+  assert.equal(one.status, 200);
+  assert.deepEqual(one.body.steps.map((s) => s.id), ['planner', 'developer', 'code_reviewer', 'approval']);
+});
+
+test('POST صحيح يرجع 202 و runId فورًا، بدون انتظار الوكلاء', async () => {
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  const { base } = await startServer(makeAgents({
+    classifier: async () => { await gate; return { category: 'مالية', summary: 'x', priority: 'عالية', orderId: null }; },
+  }));
+
+  const res = await runComplaint(base, 'انسحب مني المبلغ مرتين');
+  assert.equal(res.status, 202);
+  assert.match(res.body.runId, /^[0-9a-f-]{36}$/);
+
+  // الـ classifier لسه ما رجع، والتنفيذ محفوظ بحالة running
+  const run = await request(base, 'GET', `/api/runs/${res.body.runId}`);
+  assert.equal(run.status, 200);
+  assert.equal(run.body.status, 'running');
+
+  release();
+  await waitForStatus(base, res.body.runId, 'waiting_approval');
+});
+
+test('دخل غلط يرجع 400، وما ينحفظ أي تنفيذ', async () => {
+  const { base } = await startServer();
+  const cases = [
+    ['complaint', { inputs: { complaint: '   ' } }, /الحقل مطلوب: نص الشكوى/],
+    ['complaint', {}, /المدخلات لازم تكون كائن/],
+    ['complaint', { inputs: { complaint: 'x', extra: 'y' } }, /حقل غير معرّف: extra/],
+    ['code-helper', { inputs: { problem: 'x', language: 'Rust' } }, /قيمة غير مسموحة للحقل اللغة/],
+  ];
+  for (const [id, body, message] of cases) {
+    const res = await request(base, 'POST', `/api/workflows/${id}/runs`, body);
+    assert.equal(res.status, 400, JSON.stringify(body));
+    assert.match(res.body.error, message);
+  }
+  assert.deepEqual((await request(base, 'GET', '/api/runs')).body, []);
+});
+
+test('workflow أو تنفيذ غير موجود يرجع 404، و POST /api/runs القديم انحذف', async () => {
+  const { base } = await startServer();
+  assert.equal((await request(base, 'GET', '/api/workflows/nope')).status, 404);
+  assert.equal((await request(base, 'POST', '/api/workflows/nope/runs', { inputs: {} })).status, 404);
+  assert.equal((await request(base, 'GET', '/api/workflows/%2E%2E%2Fpackage')).status, 404); // ../package
+  assert.equal((await request(base, 'GET', `/api/runs/${crypto.randomUUID()}`)).status, 404);
+  assert.equal((await request(base, 'GET', '/api/runs/not-a-uuid')).status, 404);
+  const decision = await request(base, 'POST', `/api/runs/${crypto.randomUUID()}/decision`, { decision: 'approve', hash: 'abcd1234' });
+  assert.equal(decision.status, 404);
+  assert.equal((await request(base, 'POST', '/api/runs', { complaint: 'x' })).status, 404);
+});
+
+test('قرار على تنفيذ completed يرجع 409', async () => {
+  const { base, engineOptions } = await startServer();
+  const done = await runWorkflow(realWorkflow, { complaint: 'شكوى' }, {
+    ...engineOptions, approve: async () => ({ decision: 'approved' }),
+  });
+  assert.equal(done.status, 'completed');
+
+  const res = await request(base, 'POST', `/api/runs/${done.id}/decision`, { decision: 'approve', hash: 'abcd1234' });
+  assert.equal(res.status, 409);
+});
+
+test('مسار كامل: POST ثم waiting_approval ثم قرار ثم completed', async () => {
+  const { base } = await startServer();
+  const { body: { runId } } = await runComplaint(base, 'وين طلبي؟');
+
+  const waiting = await waitForStatus(base, runId, 'waiting_approval');
+  assert.equal(waiting.pendingApproval.inputs.reply, 'رد تجريبي');
+
+  const res = await request(base, 'POST', `/api/runs/${runId}/decision`, {
+    decision: 'approve', hash: waiting.pendingApproval.hash, comment: 'تمام',
+  });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.status, 'completed');
+  assert.deepEqual(res.body.output, { reply: 'رد تجريبي' });
+
+  const saved = await request(base, 'GET', `/api/runs/${runId}`);
+  assert.equal(saved.body.status, 'completed');
+  assert.equal(saved.body.steps.at(-1).output.comment, 'تمام');
+});
+
+test('code-helper بالـ API: الموافقة تعرض code و explanation، والقائمة تعرض اسم الـ workflow وأول مدخل', async () => {
+  const { base } = await startServer();
+  const problem = 'دالة ترجع true إذا الرقم زوجي';
+  const res = await request(base, 'POST', '/api/workflows/code-helper/runs', { inputs: { problem, language: 'JavaScript' } });
+  assert.equal(res.status, 202);
+
+  const waiting = await waitForStatus(base, res.body.runId, 'waiting_approval');
+  assert.deepEqual(Object.keys(waiting.pendingApproval.inputs), ['code', 'explanation']);
+
+  const [item] = (await request(base, 'GET', '/api/runs')).body;
+  assert.deepEqual(item, { id: res.body.runId, status: 'waiting_approval', startedAt: item.startedAt, workflow: 'مساعد البرمجة', preview: problem });
+});
+
+// ---------- POST /api/workflows (شاشة البناء) ----------
+
+// مجلد workflows مؤقت فيه نسخة من complaint، حتى ما نكتب بـ workflows/ الحقيقي
+async function startWithWorkflowsDir() {
+  const workflowsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'workflows-test-'));
+  fs.copyFileSync(path.join(__dirname, '..', 'workflows', 'complaint.json'), path.join(workflowsDir, 'complaint.json'));
+  cleanups.push(() => fs.rmSync(workflowsDir, { recursive: true, force: true }));
+  const { base } = await startServer(makeAgents(), { workflowsDir });
+  return { base, workflowsDir };
+}
+
+// مثل اللي تبنيه الشاشة: خطوتين بالترتيب، وموافقة بالنهاية تعرض مخرج آخر خطوة
+const newWorkflow = (id) => ({
+  id,
+  name: 'خطة وكود',
+  description: 'يخطط ويكتب الكود، وبعدين توافق عليه',
+  inputs: { problem: { label: 'المشكلة', type: 'textarea', required: true } },
+  steps: [
+    { id: 'planner', agent: 'planner', inputs: { problem: '{{input.problem}}' }, next: 'developer' },
+    { id: 'developer', agent: 'developer', inputs: { problem: '{{input.problem}}', plan: '{{steps.planner.plan}}' }, next: 'approval' },
+    { id: 'approval', type: 'human_approval', inputs: { result: '{{steps.developer}}' } },
+  ],
+});
+
+test('POST /api/workflows: تعريف صحيح يرجع 201، وينحفظ بـ <id>.json، ويظهر بالقائمة', async () => {
+  const { base, workflowsDir } = await startWithWorkflowsDir();
+  const def = newWorkflow('plan_and-code2');
+  const res = await request(base, 'POST', '/api/workflows', def);
+  assert.equal(res.status, 201);
+  assert.deepEqual(res.body, { id: 'plan_and-code2' });
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(workflowsDir, 'plan_and-code2.json'), 'utf8')), def);
+
+  const list = await request(base, 'GET', '/api/workflows');
+  assert.deepEqual(list.body.map((w) => w.id), ['complaint', 'plan_and-code2']);
+});
+
+test('POST /api/workflows: تعريف غلط يرجع 400 مع قائمة الأخطاء، وما ينحفظ شي', async () => {
+  const { base, workflowsDir } = await startWithWorkflowsDir();
+  const res = await request(base, 'POST', '/api/workflows', {
+    id: 'bad',
+    description: ' ',
+    inputs: {},
+    steps: [{ id: 'x', agent: 'nobody' }],
+  });
+  assert.equal(res.status, 400);
+  assert.deepEqual(res.body.errors, [
+    'name مطلوب (نص)',
+    'description مطلوب (نص)',
+    'الخطوة "x": الوكيل غير موجود في السجل: nobody',
+  ]);
+  assert.deepEqual(fs.readdirSync(workflowsDir), ['complaint.json']);
+});
+
+test('POST /api/workflows: id موجود يرجع 409، والملف القديم ما يتغير', async () => {
+  const { base, workflowsDir } = await startWithWorkflowsDir();
+  const before = fs.readFileSync(path.join(workflowsDir, 'complaint.json'), 'utf8');
+  const res = await request(base, 'POST', '/api/workflows', newWorkflow('complaint'));
+  assert.equal(res.status, 409);
+  assert.equal(fs.readFileSync(path.join(workflowsDir, 'complaint.json'), 'utf8'), before);
+});
+
+test('POST /api/workflows: id بيه / أو .. (أو حروف كبيرة) يرفض بـ 400، وما ينكتب أي ملف', async () => {
+  const { base, workflowsDir } = await startWithWorkflowsDir();
+  for (const id of ['../evil', 'a/b', '..', 'Big']) {
+    const res = await request(base, 'POST', '/api/workflows', newWorkflow(id));
+    assert.equal(res.status, 400, id);
+    assert.deepEqual(res.body.errors, ['id مطلوب: حروف إنجليزية صغيرة وأرقام و - و _ بس'], id);
+  }
+  assert.deepEqual(fs.readdirSync(workflowsDir), ['complaint.json']);
+  assert.equal(fs.existsSync(path.join(workflowsDir, '..', 'evil.json')), false);
+});

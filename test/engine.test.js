@@ -11,7 +11,7 @@ const engine = require('../lib/engine');
 const { resolveValue, validateWorkflow } = engine;
 const { lookupOrder, validateOrderId, prepareOrderLookup, toAsciiDigits } = require('../tools/lookupOrder'); // الأداة نفسها (بدون registry)
 // اختبارات الـ prompt (ومنها تقليل البيانات) صارت بـ test/agents.test.js، على ملفات الإعدادات نفسها
-const realWorkflow = require('../workflow.json'); // نختبر ملف الـ workflow الحقيقي بوكلاء وأدوات وهميين
+const realWorkflow = require('../workflows/complaint.json'); // نختبر ملف الـ workflow الحقيقي بوكلاء وأدوات وهميين
 
 // ---------- أدوات مساعدة ----------
 
@@ -413,7 +413,7 @@ describe('validateWorkflow', () => {
     });
   }
 
-  test('يقبل workflow.json الحقيقي', () => {
+  test('يقبل workflows/complaint.json الحقيقي', () => {
     assert.doesNotThrow(() => validateWorkflow(realWorkflow, agents, makeTools().tools));
   });
 

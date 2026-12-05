@@ -21,7 +21,7 @@ if (waiting.length === 0) {
   for (const run of waiting) {
     console.log(`● ${run.id}`);
     console.log(`  workflow: ${run.workflow}   بدأ: ${run.startedAt}   الخطوة: ${run.state?.currentStepId ?? '?'}`);
-    if (run.input?.complaint !== undefined) console.log(`  الشكوى: ${preview(run.input.complaint)}`);
+    for (const [key, value] of Object.entries(run.input ?? {})) console.log(`  ${key}: ${preview(value)}`);
 
     if (!run.definition || !run.state) {
       console.log('  ⚠️ سجل قديم بدون حالة محفوظة: ما يمكن استئنافه');
