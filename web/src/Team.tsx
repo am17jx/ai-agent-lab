@@ -1,4 +1,4 @@
-import { useState, type DragEvent, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type DragEvent, type FormEvent, type ReactNode } from 'react';
 import { startTeam, type TeamFile } from './api';
 import { ErrorMessage, ScreenTitle, field, primaryButton } from './ui';
 
@@ -25,13 +25,34 @@ export default function Team({ onCreated }: { onCreated: (runId: string) => void
 
   const totalChars = files.reduce((sum, f) => sum + f.content.length, 0);
 
+  // ملف ينفلت برا مربع السحب: بدون هذا المتصفح يفتحه بمكان الصفحة، ويضيع النموذج.
+  // بس للملفات: سحب نص داخل الحقول يبقى يشتغل
+  useEffect(() => {
+    const stop = (event: globalThis.DragEvent) => {
+      if (event.dataTransfer?.types.includes('Files')) event.preventDefault();
+    };
+    window.addEventListener('dragover', stop);
+    window.addEventListener('drop', stop);
+    return () => {
+      window.removeEventListener('dragover', stop);
+      window.removeEventListener('drop', stop);
+    };
+  }, []);
+
   // الملفات تنقرا بالمتصفح كنص، ونفس فحوصات السيرفر قبل ما تنضاف
   async function addFiles(picked: File[]) {
     const added: TeamFile[] = [];
     const problems: string[] = [];
     let total = totalChars;
     for (const file of picked) {
-      const content = await file.text();
+      let content: string;
+      try {
+        content = await file.text();
+      } catch {
+        // مثل مجلد مسحوب: ما ينقرا، والملفات الثانية وياه تكمل
+        problems.push(`${file.name}: ما ينقرا (إذا مجلد، اسحب الملفات اللي بيه)`);
+        continue;
+      }
       if (content.includes('\u0000')) problems.push(`${file.name}: مو ملف نص`);
       else if (content.length > MAX_FILE_CHARS) problems.push(`${file.name}: أكبر من ${formatChars(MAX_FILE_CHARS)}`);
       else if (files.length + added.length >= MAX_FILES) problems.push(`${file.name}: أقصى شي ${MAX_FILES} ملف`);
@@ -98,7 +119,10 @@ export default function Team({ onCreated }: { onCreated: (runId: string) => void
               e.preventDefault();
               setDragging(true);
             }}
-            onDragLeave={() => setDragging(false)}
+            // الدخول على عنصر داخل المربع (النص أو ملف) مو خروج: بدون هذا الإطار يرمش
+            onDragLeave={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
+            }}
             onDrop={drop}
             className={`rounded-2xl border border-dashed px-4 py-4 transition-colors ${
               dragging ? 'border-sky bg-cerulean/10' : 'border-line-bold'

@@ -90,11 +90,12 @@ export interface TeamMember {
   role: string;
 }
 
-// رسالة بمحادثة الفريق: from يكون القائد أو عضو أو system (ملاحظة من المنصة)، و to ممكن يكون done
+// رسالة بمحادثة الفريق: from يكون القائد أو عضو أو system (ملاحظة من المنصة)، و to ممكن يكون done.
+// text ممكن يكون null بسجلات قديمة
 export interface TeamMessage {
   from: string;
   to: string;
-  text: string;
+  text: string | null;
 }
 
 export interface Run {

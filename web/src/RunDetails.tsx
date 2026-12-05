@@ -207,8 +207,9 @@ function TeamChat({ messages, lead, members, maxTurns, files, skippedFiles, runn
     <div className="space-y-4">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <p className="text-[13px] text-ink-muted">
-          {members.length === 0 && running ? (
-            'القائد يسوي أدوار الفريق'
+          {members.length === 0 ? (
+            // ما فيه أعضاء: القائد بعده يسوي الأدوار، أو فشل بيها (الخطأ تحت)، فما بدأت أي جولة
+            running ? 'القائد يسوي أدوار الفريق' : 'ما انسوت أدوار الفريق، فما بدأت أي جولة'
           ) : (
             <>
               الجولة <span className="font-display text-base text-white">{turn}</span> من <span className="font-display">{maxTurns}</span>
@@ -307,19 +308,35 @@ function TeamChat({ messages, lead, members, maxTurns, files, skippedFiles, runn
   );
 }
 
-// نص عربي بيه كود: السطر اللي بيه عربي من اليمين، والسطر اللي ما بيه عربي (غالبًا كود أو اسم ملف)
-// من اليسار وبخط monospace. حتى الجملة اللي تبدأ باسم ملف (مثل "count.js صار...") تبقى من اليمين
-const ARABIC = /[\u0600-\u06FF]/;
-function BidiText({ text, className }: { text: string; className: string }) {
+// نص عربي بيه كود، سطر سطر:
+// - كود: قبل أول حرف عربي فيه رمز كود، مثل "return 0; // يرجع صفر" أو "console.log('مرحبا')" أو "});".
+//   من اليسار وبخط monospace. بداية القائمة مثل "1)" أو "-" مو كود
+// - بيه عربي، أو ما بيه حروف أصلًا (مثل "1)" أو "---"): من اليمين. حتى "count.js صار..." تبقى من اليمين
+// - إنجليزي بدون رموز كود: من اليسار، بنفس الخط
+const ARABIC = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+const CODE_MARK = /[;{}()[\]=<>]/;
+const LIST_START = /^\s*(\d+[.)]|[-*•])(\s|$)/;
+
+function lineKind(line: string): 'code' | 'rtl' | 'ltr' {
+  const arabicAt = line.search(ARABIC);
+  const head = (arabicAt === -1 ? line : line.slice(0, arabicAt)).replace(LIST_START, '');
+  // "(ملاحظة: ...)" مو كود: الرمز قبل العربي يحسب بس إذا وياه حرف إنجليزي
+  if (CODE_MARK.test(head) && (arabicAt === -1 || /[A-Za-z]/.test(head))) return 'code';
+  return arabicAt !== -1 || !/[A-Za-z]/.test(line) ? 'rtl' : 'ltr';
+}
+
+// text ممكن يكون null بسجلات قديمة (قبل ما يرفض الفريق task أو result فاضي)
+function BidiText({ text, className }: { text: string | null; className: string }) {
   return (
     <div className={`whitespace-pre-wrap break-words ${className}`}>
-      {text.split('\n').map((line, i) =>
-        ARABIC.test(line) || line.trim() === '' ? (
-          <p key={i} dir="rtl">{line || '\u00a0'}</p>
-        ) : (
+      {String(text ?? '').split('\n').map((line, i) => {
+        const kind = lineKind(line);
+        return kind === 'code' ? (
           <p key={i} dir="ltr" className="font-mono text-[0.9em]">{line}</p>
-        ),
-      )}
+        ) : (
+          <p key={i} dir={kind}>{line || '\u00a0'}</p>
+        );
+      })}
     </div>
   );
 }

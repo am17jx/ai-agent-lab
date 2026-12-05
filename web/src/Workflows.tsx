@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { deleteWorkflow, type WorkflowDef, type WorkflowStepDef, type WorkflowSummary } from './api';
 import { loadedOnce, usePolling } from './usePolling';
 import {
-  ErrorMessage, LoadingLabel, ScreenTitle, Skeleton, card, cardTitle, dangerButton, primaryButton, quietButton, secondaryButton,
+  EmptyState, ErrorMessage, LoadingLabel, ScreenTitle, Skeleton, card, cardTitle, dangerButton, primaryButton, quietButton, secondaryButton,
 } from './ui';
 
 type Props = {
@@ -43,9 +43,11 @@ export default function Workflows({ workflows, offline, onRun, onNew, onEdit, on
               <Skeleton className="h-48 rounded-[20px]" />
             </div>
           )
-        : workflows.map((w) => (
-            <WorkflowCard key={w.id} summary={w} onRun={() => onRun(w.id)} onEdit={() => onEdit(w.id)} onDelete={() => remove(w)} />
-          ))}
+        : workflows.length === 0
+          ? <EmptyState>ما فيه workflows بعد. «+ Workflow جديد» يبني واحد.</EmptyState>
+          : workflows.map((w) => (
+              <WorkflowCard key={w.id} summary={w} onRun={() => onRun(w.id)} onEdit={() => onEdit(w.id)} onDelete={() => remove(w)} />
+            ))}
       <p className="text-[13px] text-ink-subtle">
         الشروط والحلقات والـ Handoff تنكتب بملف JSON داخل <code dir="ltr" className="font-mono text-sky">workflows/</code>، والطريقة بقسم «إضافة workflow» بالـ README.
       </p>

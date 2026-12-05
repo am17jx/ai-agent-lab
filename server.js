@@ -4,13 +4,15 @@
 const express = require('express');
 const { runWorkflow, resumeRun, pendingApproval, loadRegistries } = require('./lib/engine');
 const { loadRun, listRuns } = require('./lib/runLogger');
-const { runTeam } = require('./lib/team');
+const { runTeam, TEAM_AGENT_IDS } = require('./lib/team');
 const { loadWorkflow, listWorkflows, saveWorkflow, deleteWorkflow } = require('./lib/workflows');
 const { loadAgentConfig, listAgentConfigs, saveAgentConfig } = require('./agents/registry');
 const { runConfiguredAgent } = require('./lib/configuredAgent');
 const { currentUser } = require('./lib/approval');
 
 const HOST = '127.0.0.1';
+// أسماء هذا الجهاز بس. الـ proxy مال Vite يمرر نفس الـ Host اللي فتحه المتصفح (localhost:5173 مثلًا)
+const LOCAL_HOSTS = ['127.0.0.1', 'localhost', '[::1]'];
 const ACTIONS = { approve: 'approved', reject: 'rejected' }; // نفس decide.js
 const STATUS_BY_CODE = {
   INVALID_INPUT: 400,
@@ -30,11 +32,13 @@ const isNonEmptyString = (v) => typeof v === 'string' && v.trim() !== '';
 const isPlainObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 const invalid = (code, message) => Object.assign(new Error(message), { code });
 
-// أسماء الـ workflows اللي تستخدم الـ Agent: بخطوة agent، أو ضمن allowed_agents (الـ Handoff)
-const workflowsUsing = (agentId, workflows) =>
-  workflows
+// وين ينستخدم الـ Agent: أسماء الـ workflows (بخطوة agent، أو ضمن allowed_agents للـ Handoff)، و«الفريق» لـ Agents الفريق
+const usedBy = (agentId, workflows) => [
+  ...workflows
     .filter((wf) => wf.steps.some((step) => step.agent === agentId || step.allowed_agents?.includes(agentId)))
-    .map((wf) => wf.name);
+    .map((wf) => wf.name),
+  ...(TEAM_AGENT_IDS.includes(agentId) ? ['الفريق'] : []),
+];
 
 // أول 80 حرف من أول مدخل (بترتيب inputs الـ workflow)، للقائمة
 function inputPreview(run) {
@@ -58,6 +62,13 @@ function createApp(engineOptions = {}) {
   const { workflowsDir, agentsDir } = engineOptions;
   const askClaude = engineOptions.askClaude ?? require('./lib/askClaude').askClaude;
   const app = express();
+  // DNS rebinding: موقع ثاني ممكن يخلي دومينه يشير لـ 127.0.0.1، والمتصفح يرسل الطلب لهنا بـ Host مالته.
+  // فنقبل بس Host من أسماء هذا الجهاز، وأي Host ثاني 403 قبل أي شي
+  app.use((req, res, next) => {
+    const host = String(req.headers.host ?? '').replace(/:\d+$/, '');
+    if (!LOCAL_HOSTS.includes(host)) return res.status(403).json({ error: 'الطلب لازم يجي على 127.0.0.1 أو localhost' });
+    next();
+  });
   // 1mb: ملفات الفريق تنرسل بالطلب (أقصى شي 150 ألف حرف، و JSON يكبّرها)
   app.use(express.json({ limit: '1mb' }));
 
@@ -71,7 +82,7 @@ function createApp(engineOptions = {}) {
         active: c.active !== false,
         inputs: Object.entries(c.inputs).map(([name, spec]) => ({ name, required: spec.required })),
         outputs: Object.keys(c.output),
-        workflows: workflowsUsing(c.id, workflows),
+        workflows: usedBy(c.id, workflows),
       }))
     );
   });

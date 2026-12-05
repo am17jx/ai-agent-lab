@@ -116,6 +116,24 @@ describe('الفريق', () => {
     assert.deepEqual(calls[2].inputs.history, [entry.conversation[0]], 'القائد يشوف الملاحظة بالجولة اللي بعدها');
   });
 
+  test('done بدون result، أو عضو بدون task: ملاحظة بالمحادثة، وما ينستدعى العضو، وما ينحفظ نص null', async () => {
+    const runsDir = tmpRunsDir();
+    const { agents, calls } = teamAgents({
+      lead: leadPlan([{ next: 'done', task: null, result: null }, { next: 'tester', task: null, result: null }, { next: 'done', result: 'خلص' }]),
+    });
+    const run = await play(agents, undefined, runsDir);
+
+    assert.equal(run.status, 'completed');
+    assert.deepEqual(calls.map((c) => c.agent), ['team_planner', 'team_lead', 'team_lead', 'team_lead'], 'ما انستدعى أي عضو');
+    const [entry] = readLogs(runsDir)[0].steps;
+    assert.deepEqual(entry.output, { result: 'خلص', turns: 3 });
+    assert.deepEqual(entry.conversation, [
+      { from: 'system', to: 'team_lead', text: 'done بدون result: لازم النتيجة النهائية نص' },
+      { from: 'system', to: 'team_lead', text: 'ما فيه task لـ tester: لازم مهمة نص' },
+      { from: 'team_lead', to: 'done', text: 'خلص' },
+    ]);
+  });
+
   test('الجولات تخلص بدون done: التنفيذ يفشل برسالة واضحة، والقائد انستدعى بعدد الجولات، وآخر 10 رسائل بس تنرسل', async () => {
     const runsDir = tmpRunsDir();
     const { agents, calls, counts } = teamAgents({ lead: leadPlan([{ next: 'developer', task: 'كمّل' }]) });

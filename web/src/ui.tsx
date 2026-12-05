@@ -147,7 +147,7 @@ export function FieldValue({ name, value }: { name: string; value: unknown }) {
   if (name === 'code') return <CodeBlock code={text} />;
   // سطر واحد (رقم، أو رابط، أو جملة): تحت عنوانه من اليمين، و bdi يخلي اتجاهه صح من داخل.
   // أكثر من سطر (مثل كود بـ context): dir="auto" حتى الكود يبقى من اليسار
-  if (!text.includes('\n')) return <p className="break-words text-sm leading-7 text-ink"><bdi>{text}</bdi></p>;
+  if (!text.includes('\n')) return <p className="whitespace-pre-wrap break-words text-sm leading-7 text-ink"><bdi>{text}</bdi></p>;
   return <p dir="auto" className="whitespace-pre-wrap break-words text-sm leading-7 text-ink">{text}</p>;
 }
 

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { createRun, type InputSpec, type WorkflowSummary } from './api';
-import { ErrorMessage, LoadingLabel, ScreenTitle, Skeleton, card, choice, field, labelText, primaryButton } from './ui';
+import { EmptyState, ErrorMessage, LoadingLabel, ScreenTitle, Skeleton, card, choice, field, labelText, primaryButton } from './ui';
 
 type Props = {
   workflows: WorkflowSummary[] | null;
@@ -18,7 +18,7 @@ export default function NewRun({ workflows, offline, selectedId, onSelect, onCre
     <>
       <ScreenTitle title="تشغيل جديد">اختار workflow، والحقول تتغير حسب مدخلاته.</ScreenTitle>
 
-      {!workflows || !workflow ? (
+      {!workflows ? (
         // خطأ السيرفر ينعرض مرة وحدة، فوق الشاشة
         !offline && (
           <div role="status" className="space-y-5">
@@ -27,6 +27,9 @@ export default function NewRun({ workflows, offline, selectedId, onSelect, onCre
             <Skeleton className="h-64 rounded-[20px]" />
           </div>
         )
+      ) : !workflow ? (
+        // كل الـ workflows انحذفت
+        <EmptyState>ما فيه workflows بعد. الجديد ينبني من شاشة «الـ Workflows».</EmptyState>
       ) : (
         <>
           {/* نفس شكل القائمة الجانبية: الأزرار داخل إطار واحد، والمختار أزرق */}

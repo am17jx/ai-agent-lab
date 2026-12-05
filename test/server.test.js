@@ -8,6 +8,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const http = require('node:http');
 const { once } = require('node:events');
 
 const { createApp } = require('../server');
@@ -134,6 +135,25 @@ test('workflow أو تنفيذ غير موجود يرجع 404، و POST /api/run
   const decision = await request(base, 'POST', `/api/runs/${crypto.randomUUID()}/decision`, { decision: 'approve', hash: 'abcd1234' });
   assert.equal(decision.status, 404);
   assert.equal((await request(base, 'POST', '/api/runs', { complaint: 'x' })).status, 404);
+});
+
+// fetch يحط الـ Host بنفسه، فهنا http.request حتى نرسل Host ثاني
+function getWithHost(base, url, host) {
+  return new Promise((resolve, reject) => {
+    http.get(base + url, { headers: { host } }, (res) => {
+      res.resume();
+      res.on('end', () => resolve(res.statusCode));
+    }).on('error', reject);
+  });
+}
+
+test('Host مو من هذا الجهاز (DNS rebinding) يرجع 403، و localhost و 127.0.0.1 ينقبلون', async () => {
+  const { base } = await startServer();
+  assert.equal(await getWithHost(base, '/api/runs', 'attacker.example:3000'), 403);
+  assert.equal(await getWithHost(base, '/api/runs', 'attacker.example'), 403);
+  assert.equal(await getWithHost(base, '/api/runs', '127.0.0.1.attacker.example'), 403);
+  assert.equal(await getWithHost(base, '/api/runs', 'localhost:5173'), 200, 'الـ proxy مال Vite يمرر Host المتصفح');
+  assert.equal(await getWithHost(base, '/api/runs', '127.0.0.1:3000'), 200);
 });
 
 test('قرار على تنفيذ completed يرجع 409', async () => {
@@ -335,10 +355,13 @@ test('POST /api/agents: إعدادات صحيحة ترجع 201، وتنحفظ ب
   assert.deepEqual(res.body, { id: 'summarizer_2' });
   assert.deepEqual(readAgent(agentsDir, 'summarizer_2'), config);
 
+  // Agents الفريق مستخدمين بـ «الفريق»، مو بـ workflow
+  fs.copyFileSync(path.join(__dirname, '..', 'agents', 'config', 'team_lead.json'), path.join(agentsDir, 'team_lead.json'));
   const list = await request(base, 'GET', '/api/agents');
   assert.deepEqual(list.body.map((a) => [a.id, a.active, a.workflows]), [
     ['classifier', true, ['معالجة شكاوى الزبائن']],
     ['summarizer_2', true, []],
+    ['team_lead', true, ['الفريق']],
   ]);
   assert.deepEqual(list.body[1].inputs, [{ name: 'text', required: true }, { name: 'lang', required: false }]);
   assert.deepEqual(list.body[1].outputs, ['summary', 'language']);
