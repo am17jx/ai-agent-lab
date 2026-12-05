@@ -145,6 +145,23 @@ describe('الفريق', () => {
     assert.equal(plain.steps[0].editor, undefined);
   });
 
+  test('team_editor فشل: نتيجة الفريق تبقى والتنفيذ ينجح، وسبب الفشل بـ editsError', async () => {
+    const runsDir = tmpRunsDir();
+    const { agents } = teamAgents({
+      lead: leadPlan([{ next: 'developer', task: 'صلّح' }, { next: 'done', result: 'صلّحنا a.js' }]),
+      editor: () => {
+        throw new Error('انتهت المهلة (120 ثانية)');
+      },
+    });
+    const run = await play(agents, { goal: 'صلّح', size: 2, files: [{ name: 'a.js', content: 'let a = 1;' }] }, runsDir);
+
+    assert.equal(run.status, 'completed');
+    const [log] = readLogs(runsDir);
+    assert.equal(log.steps[0].status, 'succeeded');
+    assert.deepEqual(log.output, { result: 'صلّحنا a.js', turns: 2, edits: [], editsError: 'انتهت المهلة (120 ثانية)' });
+    assert.equal(log.steps[0].conversation.at(-1).text, 'صلّحنا a.js', 'المحادثة كاملة، والتعديل يبين بيها');
+  });
+
   test('done بدون result، أو عضو بدون task: ملاحظة بالمحادثة، وما ينستدعى العضو، وما ينحفظ نص null', async () => {
     const runsDir = tmpRunsDir();
     const { agents, calls } = teamAgents({

@@ -164,6 +164,7 @@ function StepItem({ runId, step, kind, waitingApproval }: { runId: string; step:
           <TeamEdits
             runId={runId}
             edits={(step.output as { edits?: TeamEdit[] } | null)?.edits ?? []}
+            error={(step.output as { editsError?: string } | null)?.editsError}
             originals={(step.input as { files?: TeamFile[] } | null)?.files ?? []}
           />
         )}
@@ -360,7 +361,10 @@ function BidiText({ text, className }: { text: string | null; className: string 
 }
 
 // الملفات اللي تغيّرت بشغل الفريق: «قبل» و«بعد» جنب بعض، وزر يكتب كل ملف على نفس الملف بالجهاز (قرار إنسان، فوردي)
-function TeamEdits({ runId, edits, originals }: { runId: string; edits: TeamEdit[]; originals: TeamFile[] }) {
+function TeamEdits({ runId, edits, originals, error }: { runId: string; edits: TeamEdit[]; originals: TeamFile[]; error?: string }) {
+  if (error) {
+    return <ErrorMessage message={`ما انكتبت الملفات بعد التعديل (${error}). نتيجة الفريق فوق، والتعديل بالمحادثة تنسخه باليد.`} />;
+  }
   if (edits.length === 0) return null;
   return (
     <section aria-label="التعديلات على الملفات" className="space-y-3">
@@ -403,7 +407,7 @@ function EditCard({ runId, edit, original }: { runId: string; edit: TeamEdit; or
           <span className="text-sky-light">+{added}</span> <span className="text-danger">−{removed}</span>
         </span>
       </div>
-      <BeforeAfter rows={rows} />
+      <BeforeAfter rows={rows} prose={PROSE_FILE.test(edit.name)} />
       {state.kind === 'failed' && <ErrorMessage message={state.message} />}
       <div className="flex flex-wrap items-center gap-2.5">
         {handle && state.kind === 'written' && <span role="status" className="text-sm text-sky">✓ انكتب على الملف بالجهاز</span>}
@@ -425,12 +429,15 @@ function EditCard({ runId, edit, original }: { runId: string; edit: TeamEdit; or
 
 // «قبل» و«بعد»: بالعرض الواسع عمودين («قبل» يمين)، وكل سطر مقابل نسخته.
 // بالضيق «قبل» فوق و«بعد» جوه. السطور اللي ما تغيّرت تنطوي
+// ملف نص (مو كود): السطر العربي يمشي من اليمين، مثل المحادثة. بالكود كل السطور من اليسار مثل أي محرر
+const PROSE_FILE = /\.(md|markdown|txt)$/i;
+
 const SIDES = [
   { key: 'before', title: 'قبل التعديل' },
   { key: 'after', title: 'بعد التعديل' },
 ] as const;
 
-function BeforeAfter({ rows }: { rows: (SplitRow | Skip)[] }) {
+function BeforeAfter({ rows, prose }: { rows: (SplitRow | Skip)[]; prose: boolean }) {
   const box = 'overflow-auto rounded-xl border border-line bg-jet font-mono text-xs leading-relaxed';
   return (
     <>
@@ -445,9 +452,9 @@ function BeforeAfter({ rows }: { rows: (SplitRow | Skip)[] }) {
             <SkipLine key={i} count={row.count} />
           ) : (
             <div key={i} className="grid grid-cols-2">
-              <Cell side={row.before} changed={row.kind === 'change'} which="before" />
+              <Cell side={row.before} changed={row.kind === 'change'} which="before" prose={prose} />
               <div className="border-s border-line">
-                <Cell side={row.after} changed={row.kind === 'change'} which="after" />
+                <Cell side={row.after} changed={row.kind === 'change'} which="after" prose={prose} />
               </div>
             </div>
           ),
@@ -462,7 +469,7 @@ function BeforeAfter({ rows }: { rows: (SplitRow | Skip)[] }) {
                 row.kind === 'skip' ? (
                   <SkipLine key={i} count={row.count} />
                 ) : (
-                  row[key] && <Cell key={i} side={row[key]} changed={row.kind === 'change'} which={key} />
+                  row[key] && <Cell key={i} side={row[key]} changed={row.kind === 'change'} which={key} prose={prose} />
                 ),
               )}
             </div>
@@ -478,14 +485,14 @@ function SkipLine({ count }: { count: number }) {
 }
 
 // سطر بجهة وحدة: رقمه، ونصه، واللي تغيّر داخله بـ <mark>. null = ما إله سطر بهالجهة (فراغ مقابل)
-function Cell({ side, changed, which }: { side: Side; changed: boolean; which: 'before' | 'after' }) {
+function Cell({ side, changed, which, prose }: { side: Side; changed: boolean; which: 'before' | 'after'; prose: boolean }) {
   if (!side) return <div aria-hidden className="h-full bg-line/25" />;
   const before = which === 'before';
   const tone = !changed ? 'text-ink-muted' : before ? 'bg-danger/10 text-danger' : 'bg-sky/10 text-sky-light';
   return (
     <div dir="ltr" className={`flex h-full ${tone}`}>
-      <span aria-hidden className="w-10 shrink-0 select-none pe-2.5 text-end text-ink-subtle">{side.no}</span>
-      <p className="min-w-0 flex-1 whitespace-pre-wrap break-all pe-3">
+      <span aria-hidden className="w-10 shrink-0 select-none text-end text-ink-subtle">{side.no}</span>
+      <p dir={prose && lineKind(side.text) === 'rtl' ? 'rtl' : 'ltr'} className="min-w-0 flex-1 whitespace-pre-wrap break-all px-3">
         {changed && <span className="sr-only">{before ? 'انحذف: ' : 'انضاف: '}</span>}
         {side.parts
           ? side.parts.map((part, k) =>
