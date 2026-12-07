@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { Run, Step, TeamEdit, TeamFile, TeamMember, TeamMessage } from './api';
 import { AgentBot, botStateFromRunStatus } from './AgentBot';
 import ApprovalPanel from './ApprovalPanel';
-import { diffLines, sideBySide, withContext, type Side, type Skip, type SplitRow } from './diffLines';
+import { codePoint, countHidden, diffLines, sideBySide, splitHidden, withContext, type Side, type Skip, type SplitRow } from './diffLines';
 import { download, handleAt, writeToDevice } from './fileHandles';
 import { usePolling } from './usePolling';
 import {
@@ -398,6 +398,8 @@ function EditCard({ runId, edit, index, original }: { runId: string; edit: TeamE
   const added = lines.filter((l) => l.kind === 'add').length;
   const removed = lines.filter((l) => l.kind === 'del').length;
   const rows = useMemo(() => withContext(sideBySide(lines)), [lines]);
+  // BOM أو حرف مخفي كان بالأصل ما ينحسب: بس اللي أضافه التعديل
+  const addedHidden = countHidden(edit.content) - countHidden(original);
 
   async function write() {
     setState({ kind: 'writing' });
@@ -418,6 +420,11 @@ function EditCard({ runId, edit, index, original }: { runId: string; edit: TeamE
         </span>
       </div>
       <BeforeAfter rows={rows} prose={PROSE_FILE.test(edit.name)} />
+      {addedHidden > 0 && (
+        <p role="alert" className="text-sm leading-6 text-danger">
+          ⚠ التعديل أضاف {addedHidden} حرف ما ينشاف (معلّم بالأحمر بالعرض). ممكن يخلي الكود يبين غير ما هو، فلازم ينراجع قبل الكتابة.
+        </p>
+      )}
       {state.kind === 'failed' && <ErrorMessage message={state.message} />}
       <div className="flex flex-wrap items-center gap-2.5">
         {handle && state.kind === 'written' && <span role="status" className="text-sm text-sky">✓ انكتب على الملف بالجهاز</span>}
@@ -507,14 +514,29 @@ function Cell({ side, changed, which, prose }: { side: Side; changed: boolean; w
         {side.parts
           ? side.parts.map((part, k) =>
               part.changed ? (
-                <mark key={k} className={`rounded-sm text-inherit ${before ? 'bg-danger/35' : 'bg-sky/35'}`}>{part.text}</mark>
+                <mark key={k} className={`rounded-sm text-inherit ${before ? 'bg-danger/35' : 'bg-sky/35'}`}>
+                  <Visible text={part.text} />
+                </mark>
               ) : (
-                part.text
+                <Visible key={k} text={part.text} />
               ),
             )
-          : side.text || ' '}
+          : side.text ? <Visible text={side.text} /> : ' '}
       </p>
     </div>
+  );
+}
+
+// النص، والحرف اللي ما ينشاف علامة حمرة برقمه (مثل ‹U+202E›) بدل ما ينطبع ويغيّر شكل السطر
+function Visible({ text }: { text: string }) {
+  return splitHidden(text).map((piece, i) =>
+    piece.hidden ? (
+      <span key={i} dir="ltr" title="حرف ما ينشاف" className="mx-px rounded-sm bg-danger/25 px-0.5 font-sans text-[10px] text-danger">
+        ‹{codePoint(piece.text)}›
+      </span>
+    ) : (
+      piece.text
+    ),
   );
 }
 

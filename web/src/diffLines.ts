@@ -3,6 +3,7 @@
 // - sideBySide: صفوف «قبل» مقابل «بعد»، والسطر اللي تغيّر يقابل نسخته الشبيهة بنفس الصف
 // - diffWords: داخل السطر اللي تغيّر، الكلمات اللي تغيّرت بس (حتى تتظلل)
 // - withContext: السطور البعيدة عن أي تغيير تنطوي
+// - splitHidden: الأحرف اللي ما تنشاف، حتى تطلع علامة بالعرض
 
 export type DiffLine = { kind: 'same' | 'del' | 'add'; text: string };
 export type Skip = { kind: 'skip'; count: number };
@@ -177,3 +178,25 @@ export function withContext<T extends { kind: string }>(items: T[], context = 3)
   });
   return rows;
 }
+
+// أحرف ما تنشاف: تنسيق (مثل U+202E اللي يقلب ترتيب السطر، أو مسافة بعرض صفر) وتحكم، إلا التاب ونهاية السطر.
+// بالعرض كل وحد يطلع علامة بدل ما ينطبع، حتى التعديل ما يخبّي كود يبين غير ما هو (Trojan Source)
+const HIDDEN = /(?![\t\n\r])[\p{Cf}\p{Cc}]/gu;
+export type Piece = { text: string; hidden: boolean };
+
+export function splitHidden(text: string): Piece[] {
+  const pieces: Piece[] = [];
+  let last = 0;
+  for (const match of text.matchAll(HIDDEN)) {
+    if (match.index > last) pieces.push({ text: text.slice(last, match.index), hidden: false });
+    pieces.push({ text: match[0], hidden: true });
+    last = match.index + match[0].length;
+  }
+  if (last < text.length) pieces.push({ text: text.slice(last), hidden: false });
+  return pieces;
+}
+
+export const countHidden = (text: string) => [...text.matchAll(HIDDEN)].length;
+
+// U+202E
+export const codePoint = (char: string) => `U+${(char.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0')}`;

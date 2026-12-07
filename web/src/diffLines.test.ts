@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { diffLines, diffWords, sideBySide, withContext } from './diffLines';
+import { codePoint, countHidden, diffLines, diffWords, sideBySide, splitHidden, withContext } from './diffLines';
 
 const kinds = (oldText: string, newText: string) => diffLines(oldText, newText).map((l) => `${l.kind}:${l.text}`);
 
@@ -107,5 +107,31 @@ describe('sideBySide', () => {
     const rows = sideBySide(diffLines(oldText, newText));
     expect(rows.flatMap((r) => (r.before ? [r.before.text] : [])).join('\n')).toBe(oldText);
     expect(rows.flatMap((r) => (r.after ? [r.after.text] : [])).join('\n')).toBe(newText);
+  });
+});
+
+describe('splitHidden', () => {
+  const RLO = String.fromCharCode(0x202e);
+  const ZWSP = String.fromCharCode(0x200b);
+  const BOM = String.fromCharCode(0xfeff);
+
+  test('الحرف اللي يقلب ترتيب السطر، والمسافة بعرض صفر: كل وحد جزء مخفي لوحده', () => {
+    expect(splitHidden(`ok = 1; /*${RLO} } */${ZWSP}x`)).toEqual([
+      { text: 'ok = 1; /*', hidden: false },
+      { text: RLO, hidden: true },
+      { text: ' } */', hidden: false },
+      { text: ZWSP, hidden: true },
+      { text: 'x', hidden: false },
+    ]);
+    expect(codePoint(RLO)).toBe('U+202E');
+  });
+
+  test('التاب والعربي عادي، و BOM مخفي', () => {
+    expect(splitHidden('\tمرحبا')).toEqual([{ text: '\tمرحبا', hidden: false }]);
+    expect(splitHidden(`${BOM}# a`)).toEqual([{ text: BOM, hidden: true }, { text: '# a', hidden: false }]);
+  });
+
+  test('countHidden: نهايات السطور (\\n و \\r) ما تنحسب', () => {
+    expect(countHidden(`a\r\nb\n${RLO}c${ZWSP}`)).toBe(2);
   });
 });
