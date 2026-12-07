@@ -164,6 +164,18 @@ describe('runConfiguredAgent', () => {
     assert.deepEqual(ask.calls[0].options, { systemPrompt: SAMPLE.instructions, model: 'opus' });
   });
 
+  test('effort بالإعدادات يروح لـ askClaude: low أو medium أو high بس', async () => {
+    const ask = fakeAskClaude(JSON.stringify(GOOD));
+    await runConfiguredAgent(sample({ model: 'sonnet', effort: 'low' }), { text: 'x', meta: null }, { askClaude: ask });
+    assert.deepEqual(ask.calls[0].options, { systemPrompt: SAMPLE.instructions, model: 'sonnet', effort: 'low' });
+    // فحص الإعدادات على Agent حقيقي (sample ما بيه inputs)
+    const withEffort = (effort) => ({ ...structuredClone(realConfigs.classifier), effort });
+    for (const effort of ['low', 'medium', 'high']) assert.doesNotThrow(() => validateAgentConfig(withEffort(effort)), effort);
+    for (const effort of ['xhigh', 'HIGH', '--tools', '', 2]) {
+      assert.throws(() => validateAgentConfig(withEffort(effort)), /effort لازم يكون low أو medium أو high/, String(effort));
+    }
+  });
+
   test('timeoutMs (مثل team_editor) يروح لـ askClaude، وبدونه المهلة الافتراضية', async () => {
     const ask = fakeAskClaude(JSON.stringify(GOOD));
     await runConfiguredAgent(sample(), { text: 'x', meta: null }, { askClaude: ask, timeoutMs: 600_000 });

@@ -378,8 +378,9 @@ test('POST /api/agents: إعدادات غلط ترجع 400 برسالة واضح
     [{ ...newAgent('a'), prompt: '{{inputs.text}} {{inputs.lang}} {{inputs.extra}}' }, 'قالب الرسالة يستخدم {{inputs.extra}}، بس extra مو من المدخلات'],
     [{ ...newAgent('a'), output: { summary: { type: 'number' } } }, 'حقل المخرج summary: type لازم يكون string أو boolean'],
     [{ ...newAgent('a'), output: { '': { type: 'string' } } }, 'فيه حقل مخرج ما إله اسم'],
-    [{ ...newAgent('a'), tools: [] }, 'حقل غير معروف: tools (المسموح: id، description، active، model، instructions، prompt، inputs، output)'],
+    [{ ...newAgent('a'), tools: [] }, 'حقل غير معروف: tools (المسموح: id، description، active، model، effort، instructions، prompt، inputs، output)'],
     [{ ...newAgent('a'), model: '--tools' }, 'model لازم يكون اسم مودل، مثل opus أو sonnet'],
+    [{ ...newAgent('a'), effort: 'max' }, 'effort لازم يكون low أو medium أو high'],
   ];
   for (const [config, message] of cases) {
     const res = await request(base, 'POST', '/api/agents', config);

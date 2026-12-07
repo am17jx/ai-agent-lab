@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { createAgent, getJson, testAgent, updateAgent, type AgentConfig } from './api';
+import { createAgent, getJson, testAgent, updateAgent, type AgentConfig, type Effort } from './api';
 import { AgentBot } from './AgentBot';
 import {
   ErrorMessage, LoadingLabel, ScreenTitle, Section, Skeleton, TextField,
@@ -15,15 +15,22 @@ interface Form {
   description: string;
   active: boolean;
   model: string; // "" = الافتراضي
+  effort: Effort | ''; // "" = الافتراضي
   instructions: string;
   prompt: string;
   inputs: { name: string; required: boolean }[];
   outputs: FormOutput[];
 }
 
-const EMPTY: Form = { id: '', description: '', active: true, model: '', instructions: '', prompt: '', inputs: [], outputs: [] };
+const EMPTY: Form = { id: '', description: '', active: true, model: '', effort: '', instructions: '', prompt: '', inputs: [], outputs: [] };
 // أسماء مختصرة يفهمها claude --model، وكل وحدة تشير لآخر نسخة من المودل
 const MODELS = ['opus', 'sonnet', 'haiku', 'fable'];
+// claude --effort: كل ما يعلى يفكر أكثر، ويطول ويكلّف أكثر
+const EFFORTS: { value: Effort; label: string }[] = [
+  { value: 'low', label: 'low (أسرع وأرخص)' },
+  { value: 'medium', label: 'medium' },
+  { value: 'high', label: 'high (يفكر أكثر)' },
+];
 const preview = 'max-h-[360px] overflow-auto whitespace-pre-wrap rounded-xl border bg-jet p-3.5 font-mono text-[11px] leading-relaxed';
 
 // النموذج ← ملف الإعدادات. active ينكتب بس إذا false، و enum بس إذا بيه قيم
@@ -33,6 +40,7 @@ function toConfig(form: Form): AgentConfig {
     description: form.description,
     ...(form.active ? {} : { active: false }),
     ...(form.model ? { model: form.model } : {}),
+    ...(form.effort ? { effort: form.effort } : {}),
     instructions: form.instructions,
     prompt: form.prompt,
     inputs: Object.fromEntries(form.inputs.map((input) => [input.name, { required: input.required }])),
@@ -51,6 +59,7 @@ function toForm(config: AgentConfig): Form {
     description: config.description,
     active: config.active !== false,
     model: config.model ?? '',
+    effort: config.effort ?? '',
     instructions: config.instructions,
     prompt: config.prompt,
     inputs: Object.entries(config.inputs).map(([name, spec]) => ({ name, required: spec.required })),
@@ -140,6 +149,14 @@ export default function AgentForm({ agentId, onBack, onSaved }: Props) {
                   {[...new Set([...MODELS, form.model].filter(Boolean))].map((m) => <option key={m} value={m}>{m}</option>)}
                 </select>
                 <span className="block text-xs text-ink-subtle">الافتراضي: حسب إعدادات Claude Code</span>
+              </label>
+              <label className={`space-y-1.5 ${labelText}`}>
+                <span>الجهد</span>
+                <select value={form.effort} onChange={(e) => update({ effort: e.target.value as Form['effort'] })} dir="ltr" className={`${field} font-mono`}>
+                  <option value="">الافتراضي</option>
+                  {EFFORTS.map((e) => <option key={e.value} value={e.value}>{e.label}</option>)}
+                </select>
+                <span className="block text-xs text-ink-subtle">كل ما يعلى يفكر أكثر، ويطول ويكلّف أكثر</span>
               </label>
             </div>
             <TextArea label="التعليمات (دور الـ Agent)" rows={5} value={form.instructions} onChange={(instructions) => update({ instructions })} />

@@ -42,12 +42,16 @@ export interface AgentInfo {
   workflows: string[]; // أسماء
 }
 
+// مستوى الجهد (claude --effort)، نفس EFFORTS بـ lib/configuredAgent.js
+export type Effort = 'low' | 'medium' | 'high';
+
 // ملف إعدادات Agent كامل، مثل agents/config/<id>.json
 export interface AgentConfig {
   id: string;
   description: string;
   active?: boolean; // ما فيه حذف: بدله false
   model?: string; // مثل opus أو sonnet. بدونه: المودل الافتراضي بإعدادات Claude Code
+  effort?: Effort; // بدونه: الجهد الافتراضي بإعدادات Claude Code
   instructions: string;
   prompt: string;
   inputs: Record<string, { required: boolean }>;

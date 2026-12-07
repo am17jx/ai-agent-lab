@@ -109,6 +109,11 @@ describe('askClaude: systemPrompt', () => {
     assert.ok(!(await echo('x')).argv.includes('--model'));
   });
 
+  test('effort ينمرر كـ --effort، وبدونه ما ينمرر (الجهد الافتراضي)', async () => {
+    assert.equal(valueAfter((await echo('x', { effort: 'high' })).argv, '--effort'), 'high');
+    assert.ok(!(await echo('x')).argv.includes('--effort'));
+  });
+
   test('systemPrompt يبدأ بـ "-": ينمرر قيمة للخيار بنفس موقعه', async () => {
     const { argv } = await echo('x', { systemPrompt: '- قاعدة أولى' });
     assert.equal(valueAfter(argv, '--system-prompt'), '- قاعدة أولى');
