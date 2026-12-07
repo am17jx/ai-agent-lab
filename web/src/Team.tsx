@@ -1,14 +1,9 @@
 import { useEffect, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from 'react';
 import { startTeam, type TeamFile } from './api';
 import { canPickHandles, decodeUtf8, rememberHandles } from './fileHandles';
+import { MAX_FILE_CHARS, MAX_FILES, MAX_TOTAL_CHARS, MAX_TURNS, TEAM_SIZES } from './teamLimits';
 import { ErrorMessage, ScreenTitle, field, primaryButton } from './ui';
 
-// نفس حدود السيرفر (lib/team.js و lib/teamFiles.js)
-const SIZES = [1, 2, 3, 4, 5];
-const MAX_TURNS = 10;
-const MAX_FILES = 20;
-const MAX_FILE_CHARS = 50_000;
-const MAX_TOTAL_CHARS = 150_000;
 
 const formatChars = (n: number) => `${n.toLocaleString('ar')} حرف`;
 const membersLabel = (n: number) => (n === 1 ? 'عضو واحد' : n === 2 ? 'عضوين' : `${n} أعضاء`);
@@ -322,7 +317,7 @@ function Seats({ size, onChange }: { size: number; onChange: (n: number) => void
       </span>
       <span aria-hidden className="hidden h-px w-5 bg-line-bold sm:block" />
       <div role="group" aria-label="عدد الأعضاء" className="flex flex-wrap gap-2.5">
-        {SIZES.map((n) => {
+        {TEAM_SIZES.map((n) => {
           const filled = n <= size;
           return (
             <button
