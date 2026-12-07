@@ -33,11 +33,11 @@ function listAgentConfigs(dir = CONFIG_DIR) {
     .map((f) => loadAgentConfig(path.basename(f, '.json'), dir));
 }
 
-// سجل الوكلاء للمحرك: كل Agent دالة تشغّله بـ askClaude الحقيقي
+// سجل الوكلاء للمحرك: كل Agent دالة تشغّله بـ askClaude الحقيقي. options اختياري: { timeoutMs }
 function loadAgents(dir = CONFIG_DIR) {
   const { askClaude } = require('../lib/askClaude');
   return Object.fromEntries(
-    listAgentConfigs(dir).map((config) => [config.id, (inputs) => runConfiguredAgent(config, inputs, { askClaude })])
+    listAgentConfigs(dir).map((config) => [config.id, (inputs, options = {}) => runConfiguredAgent(config, inputs, { askClaude, ...options })])
   );
 }
 

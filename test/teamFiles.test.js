@@ -176,12 +176,54 @@ describe('الملفات المرفوعة', () => {
     const sneaky = formatFiles([{ name: 'new.js', content: 'x' }, { name: '../a.js', content: 'x' }, { name: '/etc/passwd', content: 'x' }]);
     assert.deepEqual(parseEdits(sneaky, files), []);
     // نفس الملف مرتين: آخر نسخة، وإذا آخر نسخة نفس الأصل ما ينحسب
-    assert.deepEqual(parseEdits('<file name="c.txt">\nc1\n</file><file name="c.txt">\nc2\n</file>', files), [{ name: 'c.txt', content: 'c2' }]);
-    assert.deepEqual(parseEdits('<file name="c.txt">\nc1\n</file><file name="c.txt">\nc\n</file>', files), []);
+    assert.deepEqual(parseEdits('<file name="c.txt">\nc1\n</file>\n\n<file name="c.txt">\nc2\n</file>', files), [{ name: 'c.txt', content: 'c2' }]);
+    assert.deepEqual(parseEdits('<file name="c.txt">\nc1\n</file>\n<file name="c.txt">\nc\n</file>', files), []);
     assert.deepEqual(parseEdits(null, files), [], 'null = ما تغيّر شي');
     // الأصل ينتهي بسطر فاضي والنموذج شاله: يرجع، فما يطلع تعديل على الفراغ بس
     assert.deepEqual(parseEdits('<file name="a.js">\nlet a = 1;\n</file>', files), []);
     assert.deepEqual(parseEdits('<file name="a.js">\nlet a = 3;\n</file>', files), [{ name: 'a.js', content: 'let a = 3;\n' }]);
+  });
+
+  test('parseEdits: ملف بيه </file> يرجع كامل، وسطر يبدي بوسم يخلي الرد كله مرفوض بدل ملف مقصوص', () => {
+    const files = [{ name: 'fmt.js', content: 'const a = `\n</file>\n`;\nconst b = 1;\n' }, { name: 'b.txt', content: 'b' }];
+    const edited = [{ name: 'fmt.js', content: 'const a = `\n</file>\n`;\nconst b = 2;\n' }, { name: 'b.txt', content: 'B' }];
+    assert.deepEqual(parseEdits(formatFiles(files), files), [], 'نفس الملفات: ولا تعديل، مو ملف مقصوص');
+    assert.deepEqual(parseEdits(formatFiles(edited), files), edited);
+    assert.throws(() => parseEdits('<file name="b.txt">\nB\n<file name="x">\n</file>', files), /ما ينتهي بـ <\/file>/);
+  });
+
+  test('parseEdits: نهايات سطور Windows وعلامة BOM ترجع مثل الأصل', () => {
+    const BOM = String.fromCharCode(0xfeff);
+    const files = [{ name: 'w.txt', content: 'a\r\nb\r\nc\r\n' }, { name: 'bom.md', content: `${BOM}# a\n` }];
+    assert.deepEqual(parseEdits('<file name="w.txt">\na\nb\nc\n</file>', files), [], 'نفس النص بـ \\n بس: ما تغيّر شي');
+    assert.deepEqual(parseEdits('<file name="w.txt">\na\nB\nc\n</file>', files), [{ name: 'w.txt', content: 'a\r\nB\r\nc\r\n' }]);
+    assert.deepEqual(parseEdits('<file name="bom.md">\n# b\n</file>', files), [{ name: 'bom.md', content: `${BOM}# b\n` }]);
+  });
+
+  test('اسمين نفس الشي بالمرفوعة: INVALID_INPUT. وملف GitHub بنفس اسم ملف مرفوع ما ينأخذ (المرفوع ينكتب عليه)', async () => {
+    const twice = await collectFiles({ files: [{ name: 'a.js', content: '1' }, { name: 'dir/a.js', content: '2' }] }).catch((e) => e);
+    assert.equal(twice.code, 'INVALID_INPUT');
+    assert.match(twice.message, /بنفس الاسم: a\.js/);
+
+    const repo = await collectFiles({ files: [{ name: 'README.md', content: 'محلي' }], github: 'https://github.com/acme/app' }, { fetch: fakeFetch(repoRoutes()) });
+    assert.deepEqual(repo.files.map((f) => f.name), ['README.md', 'Dockerfile', 'docs/guide.md', 'src/a.ts', 'src/b.js']);
+    assert.equal(repo.files[0].content, 'محلي');
+    assert.equal(repo.skipped, 1);
+
+    const fetch = fakeFetch({});
+    const one = await collectFiles({ files: [{ name: 'README.md', content: 'محلي' }], github: 'https://github.com/acme/app/blob/main/README.md' }, { fetch });
+    assert.deepEqual(one, { files: [{ name: 'README.md', content: 'محلي' }], skipped: 1 });
+    assert.equal(fetch.calls.length, 0, 'ما انطلب أصلًا');
+  });
+
+  test('ملف GitHub مو UTF-8 (مثل Windows-1256): الملف الواحد مرفوض، وبالمجلد ينشال', async () => {
+    const cp1256 = () => new ReadableStream({ start(c) { c.enqueue(new Uint8Array([0xc7, 0xe1, 0xcf, 0xe1, 0xc9])); c.close(); } });
+    const single = await collectFiles({ github: 'https://github.com/acme/app/blob/main/old.txt' }, { fetch: fakeFetch({ [`${RAW}/main/old.txt`]: { body: cp1256() } }) }).catch((e) => e);
+    assert.equal(single.code, 'INVALID_INPUT');
+    assert.match(single.message, /مو نص UTF-8/);
+    const { files } = await collectFiles({ github: 'https://github.com/acme/app' }, { fetch: fakeFetch(repoRoutes({ [`${RAW}/main/README.md`]: { body: cp1256() } })) });
+    assert.ok(!files.some((f) => f.name === 'README.md'));
+    assert.equal(files.length, 4);
   });
 
   test('formatFiles: كل ملف بوسمه، وفاضي إذا ما فيه ملفات', () => {

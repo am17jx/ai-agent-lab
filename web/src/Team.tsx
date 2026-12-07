@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from 'react';
 import { startTeam, type TeamFile } from './api';
-import { canPickHandles, rememberHandles } from './fileHandles';
+import { canPickHandles, decodeUtf8, rememberHandles } from './fileHandles';
 import { ErrorMessage, ScreenTitle, field, primaryButton } from './ui';
 
 // نفس حدود السيرفر (lib/team.js و lib/teamFiles.js)
@@ -18,13 +18,16 @@ const membersLabel = (n: number) => (n === 1 ? 'عضو واحد' : n === 2 ? 'ع
 async function readText(file: File): Promise<{ content: string } | { problem: string }> {
   const tooBig = `أكبر من ${formatChars(MAX_FILE_CHARS)}`;
   if (file.size > MAX_FILE_CHARS * 4) return { problem: tooBig };
-  let content: string;
+  let bytes: ArrayBuffer;
   try {
-    content = await file.text();
+    bytes = await file.arrayBuffer();
   } catch {
     // مثل مجلد مسحوب: ما ينقرا، والملفات الثانية وياه تكمل
     return { problem: 'ما ينقرا (إذا مجلد، اسحب الملفات اللي بيه)' };
   }
+  // بالضبط مثل ما بالملف، حتى الكتابة عليه بعدين ما تخرّب شي
+  const content = decodeUtf8(bytes);
+  if (content === null) return { problem: 'مو UTF-8 (لازم ينحفظ بترميز UTF-8)' };
   if (content.includes('\u0000')) return { problem: 'مو ملف نص' };
   if (content.length > MAX_FILE_CHARS) return { problem: tooBig };
   return { content };
@@ -68,17 +71,19 @@ export default function Team({ onCreated }: { onCreated: (runId: string) => void
   }, []);
 
   // الملفات تنقرا بالمتصفح كنص، ونفس فحوصات السيرفر قبل ما تنضاف.
-  // القراءة أول، وبعدها الحدود كلها مرة وحدة بدون أي انتظار بالنص
-  async function addFiles(picked: Picked[]) {
+  // القراءة أول، وبعدها الحدود كلها مرة وحدة بدون أي انتظار بالنص. earlier: مشاكل قبل القراءة (مثل ملف ما انفتح)
+  async function addFiles(picked: Picked[], earlier: string[] = []) {
     const read = [];
     for (const { file, handle } of picked) read.push({ name: file.name, handle, result: await readText(file) });
 
     const current = filesRef.current;
     const added: ListedFile[] = [];
-    const problems: string[] = [];
+    const problems = [...earlier];
     let total = current.reduce((sum, f) => sum + f.content.length, 0);
     for (const { name, handle, result } of read) {
       if ('problem' in result) problems.push(`${name}: ${result.problem}`);
+      // التعديل يرجع بالاسم، فكل اسم مرة وحدة (نفس السيرفر)
+      else if ([...current, ...added].some((f) => f.name === name)) problems.push(`${name}: فيه ملف بنفس الاسم`);
       else if (current.length + added.length >= MAX_FILES) problems.push(`${name}: أقصى شي ${MAX_FILES} ملف`);
       else if (total + result.content.length > MAX_TOTAL_CHARS) problems.push(`${name}: المجموع يعدّي ${formatChars(MAX_TOTAL_CHARS)}`);
       else {
@@ -106,15 +111,28 @@ export default function Team({ onCreated }: { onCreated: (runId: string) => void
     );
   }
 
-  // اختيار بنافذة الملفات مع مقابض (Chrome و Edge). إذا سكّرت النافذة بدون اختيار ما يصير شي
+  // اختيار بنافذة الملفات مع مقابض (Chrome و Edge). إذا انسكرت النافذة بدون اختيار ما يصير شي،
+  // وإذا المتصفح منعها (مثلًا الصفحة داخل إطار) تطلع رسالة، والسحب يبقى يشتغل
   async function pick() {
     let handles: FileSystemFileHandle[];
     try {
       handles = await window.showOpenFilePicker!({ multiple: true });
-    } catch {
+    } catch (err) {
+      if (!(err instanceof DOMException && err.name === 'AbortError')) {
+        setFileErrors([`ما انفتحت نافذة الملفات (${err instanceof Error ? err.message : String(err)}). اسحب الملفات للمربع.`]);
+      }
       return;
     }
-    addFiles(await Promise.all(handles.map(async (handle) => ({ file: await handle.getFile(), handle }))));
+    const picked: Picked[] = [];
+    const problems: string[] = [];
+    for (const handle of handles) {
+      try {
+        picked.push({ file: await handle.getFile(), handle });
+      } catch {
+        problems.push(`${handle.name}: ما ينقرا`);
+      }
+    }
+    addFiles(picked, problems);
   }
 
   async function submit(event: FormEvent) {
@@ -124,7 +142,7 @@ export default function Team({ onCreated }: { onCreated: (runId: string) => void
     try {
       // المقابض تبقى بالمتصفح: السيرفر ياخذ الاسم والمحتوى بس
       const { runId } = await startTeam({ goal, size, files: files.map(({ name, content }) => ({ name, content })), github: github.trim() });
-      rememberHandles(runId, files);
+      rememberHandles(runId, files.map((f) => f.handle));
       onCreated(runId);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));

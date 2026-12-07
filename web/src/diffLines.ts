@@ -46,8 +46,9 @@ const MAX_PAIR_CHECKS = 2_500; // سطور انحذفت × انضافت بمجم
 // البداية والنهاية المتشابهة تنشال أول (التعديل غالبًا بمكان واحد)، والـ LCS على الوسط بس.
 // وإذا الوسط كبير بوايد، كله حذف وبعده إضافة، حتى ما تعلّق الصفحة
 export function diffLines(oldText: string, newText: string): DiffLine[] {
-  const a = oldText.split('\n');
-  const b = newText.split('\n');
+  // \r\n (Windows) مثل \n، حتى نهايات السطور ما تخلي كل سطر يطلع متغيّر
+  const a = oldText.split(/\r?\n/);
+  const b = newText.split(/\r?\n/);
   let start = 0;
   while (start < a.length && start < b.length && a[start] === b[start]) start++;
   let endA = a.length;
@@ -156,12 +157,16 @@ export function sideBySide(lines: DiffLine[]): SplitRow[] {
   return rows;
 }
 
-// للعرض: اللي ما تغيّر (same) ينطوي بعدده، إلا context حول كل تغيير
+// للعرض: اللي ما تغيّر (same) ينطوي بعدده، إلا context حول كل تغيير.
+// سطر واحد بس ما ينطوي: سطر «⋯ 1 سطر» بنفس طوله، فما يوفّر شي
 export function withContext<T extends { kind: string }>(items: T[], context = 3): (T | Skip)[] {
   const shown = items.map(() => false);
   items.forEach((item, i) => {
     if (item.kind === 'same') return;
     for (let k = Math.max(0, i - context); k <= Math.min(items.length - 1, i + context); k++) shown[k] = true;
+  });
+  shown.forEach((on, i) => {
+    if (!on && shown[i - 1] !== false && shown[i + 1] !== false) shown[i] = true;
   });
   const rows: (T | Skip)[] = [];
   items.forEach((item, i) => {

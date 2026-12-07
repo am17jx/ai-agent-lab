@@ -164,6 +164,12 @@ describe('runConfiguredAgent', () => {
     assert.deepEqual(ask.calls[0].options, { systemPrompt: SAMPLE.instructions, model: 'opus' });
   });
 
+  test('timeoutMs (مثل team_editor) يروح لـ askClaude، وبدونه المهلة الافتراضية', async () => {
+    const ask = fakeAskClaude(JSON.stringify(GOOD));
+    await runConfiguredAgent(sample(), { text: 'x', meta: null }, { askClaude: ask, timeoutMs: 600_000 });
+    assert.deepEqual(ask.calls[0].options, { systemPrompt: SAMPLE.instructions, timeoutMs: 600_000 });
+  });
+
   test('متغير غير معرّف: يرمي بدون ما يتصل بـ claude', async () => {
     const ask = fakeAskClaude(JSON.stringify(GOOD));
     await assert.rejects(runConfiguredAgent(sample(), { text: 'x' }, { askClaude: ask }), /متغير غير معرّف/);

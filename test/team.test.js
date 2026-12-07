@@ -8,7 +8,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const { runTeam, parseRoles, TEAM_MAX_TURNS } = require('../lib/team');
+const { runTeam, parseRoles, TEAM_MAX_TURNS, EDITOR_TIMEOUT_MS } = require('../lib/team');
 
 const tmpDirs = [];
 after(() => tmpDirs.forEach((d) => fs.rmSync(d, { recursive: true, force: true })));
@@ -35,9 +35,9 @@ function teamAgents({ lead, roles = ROLES, member, editor } = {}) {
     team_member: member ?? (({ role, task }) => ({ result: `${role}: ${task}` })),
     team_editor: editor ?? (() => ({ files: null })),
   };
-  const agents = Object.fromEntries(Object.entries(behaviour).map(([id, fn]) => [id, async (inputs) => {
+  const agents = Object.fromEntries(Object.entries(behaviour).map(([id, fn]) => [id, async (inputs, options) => {
     counts[id] = (counts[id] ?? 0) + 1;
-    calls.push({ agent: id, inputs: structuredClone(inputs) });
+    calls.push({ agent: id, inputs: structuredClone(inputs), options });
     return fn(inputs, counts[id]);
   }]));
   return { agents, calls, counts };
@@ -134,6 +134,8 @@ describe('الفريق', () => {
     assert.equal(editorInputs.files, '<file name="a.js">\nlet a = 1;\n</file>\n\n<file name="b.js">\nlet b = 1;\n</file>');
     assert.equal(editorInputs.result, 'صلّحنا a.js');
     assert.equal(editorInputs.history.length, 13, 'المحادثة كلها مع رسالة done');
+    assert.deepEqual(calls.at(-1).options, { timeoutMs: EDITOR_TIMEOUT_MS }, 'مهلة أطول للمحرر');
+    assert.equal(calls[0].options, undefined, 'الباقين بالمهلة الافتراضية');
     const [entry] = readLogs(runsDir)[0].steps;
     assert.equal(entry.editor, 'team_editor');
     assert.deepEqual(entry.output, { result: 'صلّحنا a.js', turns: 7, edits: [{ name: 'a.js', content: 'let a = 2;' }] }, 'b.js ما تغيّر، و new.js مو من الملفات');
@@ -160,6 +162,22 @@ describe('الفريق', () => {
     assert.equal(log.steps[0].status, 'succeeded');
     assert.deepEqual(log.output, { result: 'صلّحنا a.js', turns: 2, edits: [], editsError: 'انتهت المهلة (120 ثانية)' });
     assert.equal(log.steps[0].conversation.at(-1).text, 'صلّحنا a.js', 'المحادثة كاملة، والتعديل يبين بيها');
+  });
+
+  test('رد المحرر ما انقرا: ينحفظ كامل بـ editsRaw (بيه الملفات)', async () => {
+    const files = [{ name: 'a.js', content: 'let a = 1;' }];
+    const lead = leadPlan([{ next: 'done', result: 'تم' }]);
+    // JSON خربان من claude: runConfiguredAgent يرمي ووياه raw
+    const broken = teamAgents({ lead, editor: () => { throw Object.assign(new Error('Unexpected token'), { raw: '{"files": "<file name=\\"a.js\\">' }); } });
+    const run = await play(broken.agents, { goal: 'صلّح', size: 2, files });
+    assert.equal(run.output.editsError, 'Unexpected token');
+    assert.equal(run.output.editsRaw, '{"files": "<file name=\\"a.js\\">');
+    // رد وصل بس ما ينقرا بأمان (الملف ما ينتهي بـ </file>)
+    const cut = teamAgents({ lead, editor: () => ({ files: '<file name="a.js">\nlet a = 2;' }) });
+    const cutRun = await play(cut.agents, { goal: 'صلّح', size: 2, files });
+    assert.match(cutRun.output.editsError, /ما ينتهي بـ <\/file>/);
+    assert.equal(cutRun.output.editsRaw, '<file name="a.js">\nlet a = 2;');
+    assert.deepEqual(cutRun.output.edits, []);
   });
 
   test('done بدون result، أو عضو بدون task: ملاحظة بالمحادثة، وما ينستدعى العضو، وما ينحفظ نص null', async () => {
@@ -231,6 +249,7 @@ describe('parseRoles', () => {
     assert.throws(() => parseRoles('مطور: x', 1), /كل سطر لازم يكون/);
     assert.throws(() => parseRoles('team_lead: x', 1), /الـ id team_lead محجوز/);
     assert.throws(() => parseRoles('done: x', 1), /محجوز/);
+    assert.throws(() => parseRoles('team_editor: x', 1), /الـ id team_editor محجوز/, 'الواجهة تعرض team_editor يكتب الملفات');
     assert.throws(() => parseRoles('a: x\na: y', 2), /فيه id مكرر/);
   });
 });

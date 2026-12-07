@@ -3,7 +3,7 @@ import type { Run, Step, TeamEdit, TeamFile, TeamMember, TeamMessage } from './a
 import { AgentBot, botStateFromRunStatus } from './AgentBot';
 import ApprovalPanel from './ApprovalPanel';
 import { diffLines, sideBySide, withContext, type Side, type Skip, type SplitRow } from './diffLines';
-import { download, handleFor, writeToDevice } from './fileHandles';
+import { download, handleAt, writeToDevice } from './fileHandles';
 import { usePolling } from './usePolling';
 import {
   CodeBlock, ErrorMessage, FieldValue, LoadingLabel, Skeleton, StatusBadge, card, cardTitle, formatDuration, formatTime, item, linkButton,
@@ -165,6 +165,7 @@ function StepItem({ runId, step, kind, waitingApproval }: { runId: string; step:
             runId={runId}
             edits={(step.output as { edits?: TeamEdit[] } | null)?.edits ?? []}
             error={(step.output as { editsError?: string } | null)?.editsError}
+            hasRaw={Boolean((step.output as { editsRaw?: string } | null)?.editsRaw)}
             originals={(step.input as { files?: TeamFile[] } | null)?.files ?? []}
           />
         )}
@@ -247,7 +248,7 @@ function TeamChat({ messages, lead, members, maxTurns, editor, files, skippedFil
               {f.name}
             </code>
           ))}
-          {skippedFiles > 0 && <span>و {skippedFiles} ملف من GitHub ما انأخذ (الحد)</span>}
+          {skippedFiles > 0 && <span>و {skippedFiles} ملف من GitHub ما انأخذ (الحد، أو نفس اسم ملف مرفوع)</span>}
         </div>
       )}
 
@@ -361,9 +362,16 @@ function BidiText({ text, className }: { text: string | null; className: string 
 }
 
 // الملفات اللي تغيّرت بشغل الفريق: «قبل» و«بعد» جنب بعض، وزر يكتب كل ملف على نفس الملف بالجهاز (قرار إنسان، فوردي)
-function TeamEdits({ runId, edits, originals, error }: { runId: string; edits: TeamEdit[]; originals: TeamFile[]; error?: string }) {
+function TeamEdits({ runId, edits, originals, error, hasRaw }: {
+  runId: string;
+  edits: TeamEdit[];
+  originals: TeamFile[];
+  error?: string;
+  hasRaw: boolean;
+}) {
   if (error) {
-    return <ErrorMessage message={`ما انكتبت الملفات بعد التعديل (${error}). نتيجة الفريق فوق، والتعديل بالمحادثة تنسخه باليد.`} />;
+    const raw = hasRaw ? '، ورد المحرر كامل بـ «المخرج (output)» تحت' : '';
+    return <ErrorMessage message={`ما انكتبت الملفات بعد التعديل (${error}). نتيجة الفريق فوق${raw}، والتعديل ينتسخ باليد.`} />;
   }
   if (edits.length === 0) return null;
   return (
@@ -372,18 +380,20 @@ function TeamEdits({ runId, edits, originals, error }: { runId: string; edits: T
         <h3 className="text-[15px] font-semibold text-rose-light">التعديلات على الملفات ({edits.length})</h3>
         <p className="mt-0.5 text-xs text-ink-subtle">ما ينكتب شي على الجهاز إلا بزر الملف. بكل ملف «قبل التعديل» و«بعد التعديل»: الأحمر انحذف، والأزرق انضاف، والتظليل الأقوى هو اللي تغيّر داخل السطر.</p>
       </div>
-      {edits.map((edit, i) => (
-        <EditCard key={`${edit.name}-${i}`} runId={runId} edit={edit} original={originals.find((f) => f.name === edit.name)?.content ?? ''} />
-      ))}
+      {edits.map((edit, i) => {
+        // الأسماء ما تتكرر (السيرفر يرفض المكرر)، ورقم الملف هو اللي يجيب مقبضه
+        const index = originals.findIndex((f) => f.name === edit.name);
+        return <EditCard key={`${edit.name}-${i}`} runId={runId} edit={edit} index={index} original={originals[index]?.content ?? ''} />;
+      })}
     </section>
   );
 }
 
 type WriteState = { kind: 'idle' | 'writing' | 'written' } | { kind: 'failed'; message: string };
 
-function EditCard({ runId, edit, original }: { runId: string; edit: TeamEdit; original: string }) {
+function EditCard({ runId, edit, index, original }: { runId: string; edit: TeamEdit; index: number; original: string }) {
   const [state, setState] = useState<WriteState>({ kind: 'idle' });
-  const handle = handleFor(runId, edit.name);
+  const handle = handleAt(runId, index);
   const lines = useMemo(() => diffLines(original, edit.content), [original, edit.content]);
   const added = lines.filter((l) => l.kind === 'add').length;
   const removed = lines.filter((l) => l.kind === 'del').length;

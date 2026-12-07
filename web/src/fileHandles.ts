@@ -16,34 +16,44 @@ type WithPermission = { requestPermission?: (descriptor: { mode: 'readwrite' }) 
 
 export const canPickHandles = () => typeof window.showOpenFilePicker === 'function';
 
-const byRun = new Map<string, Map<string, FileSystemFileHandle>>();
-
-// أول ما يبدأ التنفيذ: مقبض لكل ملف باسمه. الاسم المكرر ما إله مقبض، لأن ما نعرف التعديل لأي واحد بيهم
-export function rememberHandles(runId: string, files: { name: string; handle?: FileSystemFileHandle }[]) {
-  const handles = new Map<string, FileSystemFileHandle>();
-  const seen = new Set<string>();
-  for (const { name, handle } of files) {
-    if (seen.has(name)) handles.delete(name);
-    else if (handle) handles.set(name, handle);
-    seen.add(name);
+// نص UTF-8 بالضبط مثل ما بالملف: الترميز الثاني (مثل Windows-1256) يرجع null بدل ما يتحول لعلامات �،
+// وعلامة BOM تبقى بالنص. هيچ الكتابة بعدين ما تخرّب الأسطر اللي ما تغيّرت
+export function decodeUtf8(bytes: ArrayBuffer): string | null {
+  try {
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch {
+    return null;
   }
+}
+
+const byRun = new Map<string, (FileSystemFileHandle | undefined)[]>();
+
+// أول ما يبدأ التنفيذ: مقابض الملفات المرفوعة بترتيبها (undefined للملف اللي ما إله مقبض).
+// السيرفر يخلي المرفوعة أول وبنفس الترتيب، فمقبض رقم i هو الملف رقم i بمدخل الخطوة، حتى لو السيرفر نظّف اسمه
+export function rememberHandles(runId: string, handles: (FileSystemFileHandle | undefined)[]) {
   byRun.set(runId, handles);
 }
 
-export const handleFor = (runId: string, name: string) => byRun.get(runId)?.get(name);
+export const handleAt = (runId: string, index: number) => byRun.get(runId)?.[index];
 
 // يكتب المحتوى الجديد على الملف بالجهاز. قبلها: إذن الكتابة من المتصفح، وإن الملف بعده نفس اللي استلمه الفريق.
 // إذا تغيّر من وقتها (أو التعديل انكتب عليه قبل)، ما نكتب فوقه
 export async function writeToDevice(handle: FileSystemFileHandle, original: string, content: string) {
   const permission = await (handle as FileSystemFileHandle & WithPermission).requestPermission?.({ mode: 'readwrite' });
   if (permission !== undefined && permission !== 'granted') throw new Error('المتصفح ما سمح بالكتابة على الملف.');
-  const now = await (await handle.getFile()).text();
+  const now = decodeUtf8(await (await handle.getFile()).arrayBuffer());
   if (now !== original) {
     throw new Error('الملف تغيّر بالجهاز من وقت ما استلمه الفريق (أو التعديل انكتب عليه قبل)، فما كتبنا فوقه. نزّل النسخة الجديدة وقارنها باليد.');
   }
   const writable = await handle.createWritable();
-  await writable.write(content);
-  await writable.close();
+  try {
+    await writable.write(content);
+    await writable.close();
+  } catch (err) {
+    // بدون abort يبقى الملف المؤقت (.crswap) جنب الملف. الأصل ما يتغيّر إلا بـ close
+    await writable.abort().catch(() => {});
+    throw err;
+  }
 }
 
 // بدون مقبض (ملف من GitHub، أو متصفح ما يدعم، أو الصفحة انعاد تحميلها): تنزيل بنفس الاسم

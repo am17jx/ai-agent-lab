@@ -16,6 +16,10 @@ describe('diffLines', () => {
     expect(kinds('a\nb\nc\nd', 'a\nc\nd\ne')).toEqual(['same:a', 'del:b', 'same:c', 'same:d', 'add:e']);
   });
 
+  test('نهايات سطور Windows (\\r\\n): بس السطر اللي تغيّر يطلع متغيّر', () => {
+    expect(kinds('a\r\nb\r\nc\r\n', 'a\nB\nc\n')).toEqual(['same:a', 'del:b', 'add:B', 'same:c', 'same:']);
+  });
+
   test('من فاضي، ولـ فاضي', () => {
     expect(kinds('', 'x')).toEqual(['del:', 'add:x']);
     expect(kinds('x', '')).toEqual(['del:x', 'add:']);
@@ -39,6 +43,17 @@ describe('withContext', () => {
     expect(rows.slice(1, 4).map((r) => ('text' in r ? r.text : ''))).toEqual(['l7', 'l8', 'l9']);
     expect(rows.slice(4, 6)).toEqual([{ kind: 'del', text: 'l10' }, { kind: 'add', text: 'L10' }]);
     expect(rows.at(-1)).toEqual({ kind: 'skip', count: 6 });
+  });
+
+  test('سطر واحد بين تغييرين ما ينطوي (السطر «⋯ 1» بنفس طوله)', () => {
+    const oldText = Array.from({ length: 9 }, (_, i) => `l${i + 1}`).join('\n');
+    const newText = oldText.replace('l1', 'L1').replace('l9', 'L9');
+    const rows = withContext(diffLines(oldText, newText));
+    expect(rows.some((r) => r.kind === 'skip')).toBe(false);
+    expect(rows.filter((r) => r.kind === 'same').map((r) => ('text' in r ? r.text : ''))).toEqual(['l2', 'l3', 'l4', 'l5', 'l6', 'l7', 'l8']);
+    // سطرين ينطوون عادي
+    const longer = Array.from({ length: 10 }, (_, i) => `l${i + 1}`).join('\n');
+    expect(withContext(diffLines(longer, longer.replace('l1\n', 'L1\n').replace('l10', 'L10')))).toContainEqual({ kind: 'skip', count: 2 });
   });
 });
 
