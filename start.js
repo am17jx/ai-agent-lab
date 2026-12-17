@@ -1,6 +1,6 @@
 // البرنامج كامل بأمر واحد: npm start، أو ضغطتين على agent-lab.cmd بـ Windows.
 // يحمّل المكتبات الناقصة، ويبني الواجهة إذا تغيّرت، ويشغّل السيرفر على منفذ فاضي، ويفتح المتصفح (إلا مع --no-open).
-// المنفذ يتحدد بـ PORT إذا تريد واحد معيّن
+// المنفذ يتحدد بـ PORT إذا تريد واحد معيّن. كل كلام الترمينال بالإنكليزي
 const { spawn } = require('child_process');
 const { prepare } = require('./lib/prepare');
 
@@ -13,12 +13,12 @@ function openBrowser(url) {
 
 async function main() {
   const [major, minor] = process.versions.node.split('.').map(Number);
-  if (major < 22 || (major === 22 && minor < 12)) throw new Error(`تحتاج Node.js 22.12 أو أحدث، والموجود ${process.versions.node}. حمّله من https://nodejs.org`);
+  if (major < 22 || (major === 22 && minor < 12)) throw new Error(`Node.js 22.12 or newer is needed, and this is ${process.versions.node}. Get it from https://nodejs.org`);
   prepare(__dirname);
   const { start } = require('./server'); // بعد التحميل: السيرفر يحتاج المكتبات
   const { url, already } = await start({ port: Number(process.env.PORT) || undefined });
   console.log(`\n  Agent Lab   ${url}\n`);
-  console.log(already ? 'البرنامج شغال من قبل.' : 'خلي هاي النافذة مفتوحة وإنت تشتغل. للإيقاف: Ctrl+C');
+  console.log(already ? 'Already running.' : 'Keep this window open while you work. To stop: Ctrl+C');
   if (!process.argv.includes('--no-open')) openBrowser(url);
 }
 

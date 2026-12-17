@@ -17,7 +17,7 @@ function createApp({ studio = createStudio() } = {}) {
   // فنقبل بس Host من أسماء هذا الجهاز، وأي Host ثاني 403 قبل أي شي
   app.use((req, res, next) => {
     const host = String(req.headers.host ?? '').replace(/:\d+$/, '');
-    if (!LOCAL_HOSTS.includes(host)) return res.status(403).json({ error: 'الطلب لازم يجي على 127.0.0.1 أو localhost' });
+    if (!LOCAL_HOSTS.includes(host)) return res.status(403).json({ error: 'The request must come to 127.0.0.1 or localhost' });
     next();
   });
   app.use('/api/studio', studio.router);
@@ -32,7 +32,7 @@ function createApp({ studio = createStudio() } = {}) {
   }));
 
   // الملفات الثابتة ما بيها صفحة رئيسية: الواجهة بعدها ما انبنت
-  app.get('/', (req, res) => res.status(404).type('text/plain').send('الواجهة بعدها ما انبنت. شغّل: npm start'));
+  app.get('/', (req, res) => res.status(404).type('text/plain').send('The interface is not built yet. Run: npm start'));
   return app;
 }
 
@@ -41,7 +41,7 @@ async function start({ port } = {}) {
   const addressOf = (p) => `http://localhost:${p}`;
   const other = await running();
   if (other) return { url: addressOf(other.port), already: true };
-  if (port && !(await isFree(port))) throw new Error(`المنفذ ${port} ماخذه برنامج ثاني. شغّل npm start حتى ينختار منفذ فاضي، أو حدد غيره بـ PORT`);
+  if (port && !(await isFree(port))) throw new Error(`Port ${port} is used by another program. Run npm start to pick a free one, or set another with PORT`);
   const chosen = port ?? (await pickPort());
   const studio = createStudio({ log: console.log });
   await new Promise((resolve, reject) => {
@@ -52,13 +52,13 @@ async function start({ port } = {}) {
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(signal, () => process.exit(0));
   process.on('exit', () => studio.kill());
   // خطأ ما انمسك بمحادثة وحدة ما لازم يوقف كل الـ Agents الشغالين
-  process.on('unhandledRejection', (err) => console.error('خطأ غير متوقع:', err));
+  process.on('unhandledRejection', (err) => console.error('Unexpected error:', err));
   return { url: addressOf(chosen), already: false };
 }
 
 if (require.main === module) {
   start({ port: Number(process.env.PORT) || 3000 }).then(
-    ({ url, already }) => console.log(already ? `البرنامج شغال من قبل على ${url}` : `السيرفر يسمع على ${url}`),
+    ({ url, already }) => console.log(already ? `Already running on ${url}` : `Server listening on ${url}`),
     (err) => {
       console.error(err.message);
       process.exitCode = 1;

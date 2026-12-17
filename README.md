@@ -29,7 +29,7 @@ Keep the window open while you work. Ctrl+C stops the app and every agent it run
 
 The app starts in Arabic. The **EN** button at the bottom of the side rail, or **English** on the projects page, switches the whole interface to English, left to right; **ع** switches back. The page reloads, and what you were typing stays. The choice is kept in your browser.
 
-Things already written keep their language: session titles, saved reports, issues found earlier. Claude answers in the language you write to it in. The messages in the terminal window are in Arabic only. This page uses the English names of buttons and sections.
+Things already written keep their language: session titles, saved reports, issues found earlier. Claude answers in the language you write to it in. The messages in the terminal window are always in English. This page uses the English names of buttons and sections.
 
 ## Working on a project
 
