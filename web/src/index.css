@@ -1,46 +1,55 @@
 @import "tailwindcss";
+@import "./studio/studio.css";
 
 /* ألوان المنصة وخطوطها، من التصميم. المكونات تستخدم الأسماء (bg-card، text-sky...)، مو hex */
 @theme {
   /* الخلفيات والحدود */
-  --color-jet: #0A0A0A;         /* خلفية الصفحة */
-  --color-panel: #0D0D0D;       /* القائمة الجانبية */
-  --color-card: #111111;        /* البطاقات */
-  --color-raised: #151515;      /* عنصر داخل بطاقة */
-  --color-line: #1E1E1E;
-  --color-line-strong: #2A2A2A; /* حدود الحقول */
-  --color-line-bold: #3A3A3A;
+  --color-jet: #070D14;         /* خلفية الصفحة: أزرق ليلي */
+  --color-panel: #0A121B;       /* القائمة الجانبية */
+  --color-card: #0F1A25;        /* البطاقات */
+  --color-raised: #172633;      /* عنصر داخل بطاقة */
+  --color-line: #1A2936;
+  --color-line-strong: #263A4A; /* حدود الحقول */
+  --color-line-bold: #3A5366;
 
   /* النص */
-  --color-ink: #EDEDED;
-  --color-ink-muted: #B5B5B5;
-  --color-ink-subtle: #9A9A9A;
+  --color-ink: #E9F0F5;
+  --color-ink-muted: #B6C5D0;
+  --color-ink-subtle: #8FA3B2;
 
   /* الأزرق: الأساسي */
-  --color-cerulean: #007BA7;    /* حدود وخلفيات */
-  --color-sky: #3FB6E0;         /* نص صغير وروابط: #007BA7 غامق على الأسود */
-  --color-sky-light: #7FD4F2;
-  --color-sky-deep: #1E3A47;    /* حدود زرقاء هادية */
-  --color-sky-night: #0E1A20;   /* خلفية زرقاء غامقة */
+  --color-cerulean: #0E86B3;    /* حدود وخلفيات */
+  --color-sky: #52C0E6;         /* نص صغير وروابط */
+  --color-sky-light: #95DFF7;
+  --color-sky-deep: #1D4A5F;    /* حدود زرقاء هادية */
+  --color-sky-night: #0B2230;   /* خلفية زرقاء غامقة */
 
   /* الوردي: الزر الرئيسي، وكل شي ينتظر قرار */
-  --color-neon-rose: #FF2D95;
-  --color-rose-soft: #FF5CAD;
-  --color-rose-light: #FF8FC6;
-  --color-rose-line: #2A1220;
-  --color-rose-night: #160B11;
+  --color-neon-rose: #FF4B93;
+  --color-rose-soft: #FF7FB2;
+  --color-rose-light: #FFA3C8;
+  --color-rose-line: #43203A;
+  --color-rose-night: #1D1322;
 
   --color-danger: #FF8A8A;      /* failed */
+  --color-amber: #E9C46A;       /* انتبه: شي قرب يمتلي، أو يحتاج نظرة بدون قرار */
 
+  /* الخطوط محفوظة وية المشروع (main.tsx)، فتشتغل بدون إنترنت */
   --font-sans: "IBM Plex Sans Arabic", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Unbounded", ui-sans-serif, system-ui, sans-serif; /* اسم المنصة والأرقام */
+  --font-display: "Unbounded Variable", ui-sans-serif, system-ui, sans-serif; /* اسم المنصة والأرقام */
+  --font-kufi: "Reem Kufi Variable", "IBM Plex Sans Arabic", ui-sans-serif, sans-serif; /* العناوين الكبيرة بس */
+  --font-figure: "Unbounded Variable", "IBM Plex Sans Arabic", sans-serif; /* أرقام الملخصات. ما بيه حروف عربية، فالكلمة تاخذ Plex */
   /* الحروف العربية داخل الكود تاخذ خط Plex، فما تتقطع */
-  --font-mono: "JetBrains Mono", "IBM Plex Sans Arabic", ui-monospace, monospace;
+  --font-mono: "JetBrains Mono Variable", "IBM Plex Sans Arabic", ui-monospace, monospace;
+  /* بدون دمج الرموز (>= تبقى >=): الكود اللي توافق عليه يبين مثل ما هو، والدمج ينكسر داخل جملة عربية */
+  --font-mono--font-feature-settings: "calt" 0, "liga" 0;
 
   --animate-screen: fade-up 350ms ease-out both;
   --animate-pulse-ring: pulse-ring 2.6s ease-in-out infinite;
   --animate-border-pulse: border-pulse 2s ease-in-out infinite;
   --animate-shimmer: shimmer 1.8s linear infinite;
+  --animate-rise: rise 220ms ease-out both;
+  --animate-from-left: from-left 200ms ease-out both;
 }
 
 /* شاشة أو خطوة جديدة تظهر */
@@ -70,7 +79,6 @@
     color-scheme: dark;
     background-color: var(--color-jet);
   }
-  /* body بدون خلفية، حتى تبين خلفية الـ shader (ShaderBackground) من وراه. html يبقى jet */
   body {
     @apply font-sans text-ink antialiased;
   }
@@ -78,6 +86,19 @@
     outline: 2px solid var(--color-sky);
     outline-offset: 2px;
   }
+}
+
+/* سطح البطاقات: ضوء خفيف من فوق، فتبين مرفوعة عن الخلفية بدون ظل ثقيل */
+@utility surface {
+  border: 1px solid var(--color-line);
+  background-color: var(--color-card);
+  background-image: linear-gradient(180deg, rgb(160 215 240 / 0.045), transparent 140px);
+}
+
+/* نص إله اتجاهه (عنوان إنكليزي بواجهة عربية مثلًا)، بس يبقى على الجهة اللي تبدي منها الصفحة */
+@utility text-page {
+  text-align: right;
+  html[dir='ltr'] & { text-align: left; }
 }
 
 /* المستخدم مطفي الحركة: كل الأنميشن والانتقالات تتوقف */

@@ -1,0 +1,302 @@
+/* الاستوديو: كلام الـ Agent، والكود الملوّن، والنواة الصغيرة. باقي الشكل Tailwind بالمكونات نفسها */
+
+.studio, .studio * {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line-bold) transparent;
+}
+
+/* ---------- كلام الـ Agent (Markdown) ---------- */
+.md {
+  font-size: 15px;
+  line-height: 1.95;
+  overflow-wrap: anywhere;
+}
+.md > * + * { margin-top: 0.8em; }
+.md :is(h1, h2, h3, h4, h5, h6) { font-weight: 600; line-height: 1.55; color: #fff; }
+.md > :is(h1, h2, h3, h4, h5, h6):not(:first-child) { margin-top: 1.5em; }
+.md .md-1 { font-size: 1.3em; }
+.md .md-2 { font-size: 1.18em; }
+.md .md-3 { font-size: 1.07em; }
+.md.note { font-size: 13px; line-height: 1.8; }
+.md.note strong { font-weight: 500; color: var(--color-ink-muted); }
+.md.text-sm { font-size: 13.5px; line-height: 1.85; }
+.md strong { font-weight: 600; color: #fff; }
+.md :is(ul, ol) { padding-inline-start: 1.5em; }
+.md ul { list-style: disc; }
+.md ol { list-style: decimal; }
+.md li::marker { color: var(--color-ink-subtle); font-size: 0.9em; }
+.md li + li, .md li > :is(ul, ol) { margin-top: 0.3em; }
+.md li > p + p { margin-top: 0.5em; }
+.md li:has(> input[type='checkbox']) { list-style: none; margin-inline-start: -1.3em; }
+.md li > input[type='checkbox'] { accent-color: var(--color-cerulean); margin-inline-end: 0.5em; vertical-align: -1px; }
+.md blockquote { border-inline-start: 2px solid var(--color-line-bold); padding-inline-start: 1em; color: var(--color-ink-muted); }
+.md hr { border-color: var(--color-line); margin-block: 1.6em; }
+.md a { color: var(--color-sky); text-decoration: underline; text-decoration-color: var(--color-sky-deep); text-underline-offset: 4px; }
+.md a:hover { color: var(--color-sky-light); text-decoration-color: currentColor; }
+.md .table-wrap { overflow-x: auto; border: 1px solid var(--color-line); border-radius: 12px; }
+.md table { width: 100%; border-collapse: collapse; font-size: 0.92em; line-height: 1.7; }
+.md :is(th, td) { padding: 0.5em 0.85em; vertical-align: top; border-block-end: 1px solid var(--color-line); }
+.md th { font-weight: 600; color: var(--color-ink-muted); background: var(--color-card); white-space: nowrap; }
+/* الخلية ممكن اتجاه نصها غير الجدول، بس العمود كله محاذاته وحدة */
+.md table[dir='rtl'] :is(th, td) { text-align: right; }
+.md table[dir='ltr'] :is(th, td) { text-align: left; }
+.md tr:last-child td { border-block-end: 0; }
+.md :not(pre) > code, .code-chip {
+  font-family: var(--font-mono);
+  font-feature-settings: var(--font-mono--font-feature-settings);
+  font-size: 0.86em;
+  background: var(--color-raised);
+  border: 1px solid var(--color-line);
+  border-radius: 6px;
+  padding: 0.08em 0.38em;
+  unicode-bidi: isolate;
+}
+.md button.code-chip { color: var(--color-sky-light); border-color: var(--color-sky-deep); background: var(--color-sky-night); }
+.md button.code-chip:hover { border-color: var(--color-sky); }
+
+/* جواب بعده ينكتب: مؤشر صغير بعد آخر كلمة */
+.md-live > :last-child:not(pre, .table-wrap, .code-block)::after {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-inline-start: 6px;
+  border-radius: 50%;
+  background: var(--color-sky);
+  animation: caret 1.1s ease-in-out infinite;
+}
+
+/* ---------- المخططات (Mermaid) ---------- */
+/* المكتبة تقرا هاي المتغيرات من الصفحة، فالرسم يتبع ألوان البرنامج، ويصير فاتح بالطباعة */
+.diagram {
+  --mermaid-background: var(--color-panel);
+  --mermaid-textColor: var(--color-ink);
+  --mermaid-primaryTextColor: var(--color-ink);
+  --mermaid-nodeTextColor: var(--color-ink);
+  --mermaid-titleColor: var(--color-sky-light);
+  --mermaid-lineColor: var(--color-ink-subtle);
+  --mermaid-arrowheadColor: var(--color-ink-subtle);
+  --mermaid-mainBkg: var(--color-raised);
+  --mermaid-nodeBorder: var(--color-cerulean);
+  --mermaid-clusterBkg: var(--color-card);
+  --mermaid-clusterBorder: var(--color-line-bold);
+  --mermaid-altBackground: var(--color-card);
+  --mermaid-compositeBackground: var(--color-card);
+  --mermaid-compositeTitleBackground: var(--color-raised);
+  --mermaid-compositeTitleColor: var(--color-sky-light);
+  --mermaid-edgeLabelBackground: var(--color-panel);
+  --mermaid-flowchartEdgeLabelColor: var(--color-ink-muted);
+  --mermaid-erEdgeLabelColor: var(--color-ink-muted);
+  --mermaid-classEdgeLabelColor: var(--color-ink-muted);
+  --mermaid-stateEdgeLabelColor: var(--color-ink-muted);
+  --mermaid-transitionLabelColor: var(--color-ink-muted);
+  --mermaid-classText: var(--color-ink);
+  --mermaid-stateLabelColor: var(--color-ink);
+  --mermaid-rowOdd: var(--color-card);
+  --mermaid-rowEven: var(--color-raised);
+  --mermaid-erRowOddTextColor: var(--color-ink-muted);
+  --mermaid-erRowEvenTextColor: var(--color-ink-muted);
+  --mermaid-actorTextColor: var(--color-ink);
+  --mermaid-actorLineColor: var(--color-line-bold);
+  --mermaid-signalColor: var(--color-sky);
+  --mermaid-signalTextColor: var(--color-ink-muted);
+  --mermaid-sequenceNumberColor: var(--color-jet);
+  --mermaid-labelBoxBkgColor: var(--color-raised);
+  --mermaid-labelBoxBorderColor: var(--color-line-bold);
+  --mermaid-labelTextColor: var(--color-sky-light);
+  --mermaid-loopTextColor: var(--color-ink-muted);
+  --mermaid-activationBkgColor: var(--color-sky-deep);
+  --mermaid-activationBorderColor: var(--color-cerulean);
+  --mermaid-noteBkgColor: var(--color-sky-night);
+  --mermaid-noteBorderColor: var(--color-sky-deep);
+  --mermaid-noteTextColor: var(--color-ink);
+}
+
+/* ---------- طباعة تقرير (أو حفظه PDF): الوثيقة وحدها، على ورق أبيض ---------- */
+@media print {
+  @page { margin: 16mm 14mm; }
+  :root:has(.report-doc) {
+    --color-panel: #fff;
+    --color-card: #f5f8fa;
+    --color-raised: #e9f1f5;
+    --color-line: #ccd7de;
+    --color-line-bold: #8fa3b2;
+    --color-ink: #14202b;
+    --color-ink-muted: #2c3d4a;
+    --color-ink-subtle: #566977;
+    --color-cerulean: #0e86b3;
+    --color-sky: #0b6a8e;
+    --color-sky-light: #0a5674;
+    --color-sky-deep: #a9d3e3;
+    --color-sky-night: #e4f3f9;
+    --color-jet: #fff;
+    background: #fff;
+    print-color-adjust: exact;
+  }
+  body:has(.report-doc) :not(:has(.report-doc), .report-doc, .report-doc *) { display: none !important; }
+  :is(body, body *):has(.report-doc) {
+    display: block !important;
+    width: auto !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: none !important;
+    animation: none !important;
+  }
+  .report-doc { padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; }
+  .report-doc .md { font-size: 10.5pt; line-height: 1.75; color: var(--color-ink); }
+  .report-doc .md :is(h1, h2, h3, h4, h5, h6, strong) { color: #0b1a26; }
+  .report-doc .md :is(h3, h4, h5, h6) { break-after: avoid; }
+  .report-doc :is(tr, .diagram, blockquote) { break-inside: avoid; }
+  .report-doc .table-wrap, .report-doc .code-block { overflow: visible; }
+  .report-doc .md th { white-space: normal; }
+  .report-doc pre { white-space: pre-wrap; overflow: visible; }
+  .report-doc pre [class^='hljs-'] { color: inherit; }
+  .report-doc .code-block button { display: none; }
+  .report-doc .diagram svg { max-height: 235mm; }
+}
+
+/* ---------- ألوان الكود ---------- */
+.hljs-comment, .hljs-quote { color: #7e8790; }
+.hljs-keyword, .hljs-selector-tag, .hljs-built_in, .hljs-name, .hljs-tag, .hljs-doctag { color: var(--color-sky); }
+.hljs-string, .hljs-regexp, .hljs-symbol, .hljs-addition, .hljs-selector-attr { color: #e6c98f; }
+.hljs-number, .hljs-literal, .hljs-link, .hljs-bullet { color: #f2a97e; }
+.hljs-title, .hljs-section, .hljs-selector-id { color: var(--color-sky-light); }
+.hljs-type, .hljs-title.class_, .hljs-attr, .hljs-attribute, .hljs-selector-class, .hljs-property { color: #9ad9bf; }
+.hljs-variable, .hljs-template-variable, .hljs-params { color: #d9dee3; }
+.hljs-meta, .hljs-selector-pseudo { color: #b3a9d6; }
+.hljs-deletion { color: var(--color-danger); }
+.hljs-emphasis { font-style: italic; }
+.hljs-strong { font-weight: 600; }
+
+/* ملف طويل ينقسم قطع، والمتصفح ما يرسم إلا القطعة اللي تبين */
+.lazy-chunk { content-visibility: auto; contain-intrinsic-size: auto var(--chunk-height); }
+
+/* ---------- النواة الصغيرة: حالة محادثة أو عضو ---------- */
+.nucleus { overflow: visible; flex-shrink: 0; }
+.nucleus .orbit { fill: none; stroke: var(--color-line-bold); stroke-width: 1.5; transition: stroke 300ms; }
+.nucleus .core { fill: #4d6678; transition: fill 300ms; }
+.nucleus .electron { fill: #fff; }
+.nucleus-running .orbit { stroke: var(--color-cerulean); }
+.nucleus-running .core { fill: var(--color-sky); }
+.nucleus-waiting .orbit { stroke: var(--color-neon-rose); opacity: 0.7; }
+.nucleus-waiting .core { fill: var(--color-neon-rose); transform-origin: center; transform-box: fill-box; animation: core-beat 1.4s ease-in-out infinite; }
+.nucleus-done .orbit { stroke: var(--color-sky-deep); }
+.nucleus-done .core { fill: var(--color-sky); }
+.nucleus-error .orbit { stroke: var(--color-danger); stroke-dasharray: 5 4; opacity: 0.7; }
+.nucleus-error .core { fill: var(--color-danger); }
+
+/* ---------- القوائم المنبثقة ---------- */
+.popover {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--color-line-strong);
+  border-radius: 14px;
+  background: var(--color-card);
+  color: var(--color-ink);
+  box-shadow: 0 18px 50px -12px rgb(0 0 0 / 0.8), 0 2px 8px rgb(0 0 0 / 0.5);
+  visibility: hidden; /* لحد ما ينحسب مكانها */
+}
+.popover[data-placed] { visibility: visible; animation: pop 130ms ease-out; }
+
+dialog.sheet { animation: pop 180ms ease-out; }
+dialog.drawer { animation: from-right 200ms ease-out; }
+dialog:is(.sheet, .drawer)::backdrop { background: rgb(4 6 8 / 0.72); backdrop-filter: blur(3px); animation: fade 180ms ease-out; }
+
+/* ---------- مربع الاختيار ---------- */
+.studio input[type='checkbox'] {
+  appearance: none;
+  display: inline-grid;
+  place-content: center;
+  border: 1.5px solid #5f7c90;
+  border-radius: 5px;
+  background: var(--color-jet);
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+.studio input[type='checkbox']:hover { border-color: var(--color-sky); }
+.studio input[type='checkbox']:is(:checked, :indeterminate) { border-color: var(--color-sky); background: var(--color-sky); }
+.studio input[type='checkbox']:checked::before {
+  content: '';
+  width: 9px;
+  height: 5px;
+  border: solid var(--color-jet);
+  border-width: 0 0 2px 2px;
+  transform: translateY(-1px) rotate(-45deg);
+}
+.studio input[type='checkbox']:indeterminate::before { content: ''; width: 8px; height: 2px; background: var(--color-jet); }
+/* وضع التباين العالي يشيل ألواننا، فنرجّع مربع النظام */
+@media (forced-colors: active) { .studio input[type='checkbox'] { appearance: auto; } }
+
+/* ---------- السماء: خلفية صفحة المشاريع ---------- */
+.night-sky { position: relative; isolation: isolate; }
+.night-sky::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(1.2px 1.2px at 22% 31%, rgb(255 255 255 / 0.75), transparent 100%) 0 0 / 310px 290px,
+    radial-gradient(1px 1px at 71% 64%, rgb(190 230 250 / 0.6), transparent 100%) 0 0 / 230px 260px,
+    radial-gradient(1px 1px at 43% 88%, rgb(255 255 255 / 0.4), transparent 100%) 0 0 / 170px 190px,
+    radial-gradient(1.6px 1.6px at 12% 52%, rgb(255 200 222 / 0.6), transparent 100%) 0 0 / 530px 610px,
+    radial-gradient(60% 55% at 22% 12%, rgb(18 94 128 / 0.42), transparent 70%),
+    radial-gradient(45% 45% at 96% 92%, rgb(86 62 148 / 0.16), transparent 70%),
+    var(--color-jet);
+}
+/* داخل المشروع: نفس الضوء بس أهدأ، حتى ما ينافس الكلام */
+.night-glow { background: radial-gradient(70% 320px at 50% -60px, rgb(18 94 128 / 0.22), transparent 100%), var(--color-jet); }
+
+/* ---------- الأسطرلاب ---------- */
+.astrolabe { fill: none; stroke: #4d86a3; stroke-width: 1; opacity: 0.5; }
+.astrolabe .faint { stroke-width: 0.7; opacity: 0.5; }
+.astrolabe .ticks { stroke-width: 10; stroke-dasharray: 0.35 4.65; }
+.astrolabe .ticks.long { stroke-width: 18; stroke-dasharray: 0.5 29.5; }
+.astrolabe .zodiac { stroke-dasharray: 2 5; opacity: 0.7; }
+
+/* المدار يدور، والكوكب يدور عكسه، فحروفه تبقى معدولة. الماوس فوقها يوقفها حتى تنضغط */
+.system-ring { border: 1px solid rgb(82 192 230 / 0.28); pointer-events: none; animation: turn var(--turn) linear infinite; }
+.system-planet { pointer-events: auto; translate: -50% -50%; animation: turn var(--turn) linear infinite reverse; }
+.system-ring:nth-of-type(even), .system-ring:nth-of-type(even) .system-planet { animation-direction: reverse; }
+.system-ring:nth-of-type(even) .system-planet { animation-direction: normal; }
+.system:hover :is(.system-ring, .system-planet) { animation-play-state: paused; }
+
+/* ---------- كوكب المشروع ---------- */
+.planet {
+  --tone: #4f6a7f;
+  background: radial-gradient(circle at 30% 22%, color-mix(in oklab, var(--tone) 55%, white), var(--tone) 44%, color-mix(in oklab, var(--tone) 50%, #03080d) 100%);
+  box-shadow: inset -2px -3px 7px rgb(0 0 0 / 0.35), 0 3px 12px -3px color-mix(in srgb, var(--tone) 55%, transparent);
+}
+
+/* بطاقة المشروع بالصفحة الرئيسية: لون كوكبها يطلع من زاويتها */
+.world {
+  background: radial-gradient(circle at 100% 0, color-mix(in srgb, var(--tone, #4f6a7f) 26%, transparent), transparent 62%), color-mix(in srgb, var(--color-card) 94%, transparent);
+}
+.world:hover { border-color: color-mix(in oklab, var(--tone, #4f6a7f) 75%, white); }
+
+/* ---------- مدارات الفريق ---------- */
+.orbit-line { fill: none; stroke: var(--color-line-strong); stroke-width: 1; stroke-dasharray: 3 7; }
+.orbit-line.active { stroke: var(--color-cerulean); animation: orbit-flow 2.4s linear infinite; }
+.satellite { transform: translate(-50%, -50%); animation: satellite-in 420ms cubic-bezier(0.2, 0.9, 0.3, 1.2) backwards; }
+.signal { position: absolute; width: 9px; height: 9px; margin: -4.5px; border-radius: 50%; pointer-events: none; opacity: 0; box-shadow: 0 0 14px 3px currentColor; background: currentColor; }
+
+@keyframes turn { to { transform: rotate(360deg); } }
+@keyframes caret { 50% { opacity: 0.2; transform: scale(0.7); } }
+@keyframes core-beat { 50% { transform: scale(1.28); } }
+@keyframes pop { from { opacity: 0; transform: translateY(4px) scale(0.985); } }
+@keyframes fade { from { opacity: 0; } }
+@keyframes orbit-flow { to { stroke-dashoffset: -20; } }
+@keyframes satellite-in { from { opacity: 0; transform: translate(-50%, -50%) scale(0.5); } }
+/* بالإنكليزي الصفحة معكوسة: القائمة تجي من اليسار، واللوحة من اليمين */
+html[dir='ltr'] dialog.drawer { animation-name: from-left; }
+html[dir='ltr'] .animate-from-left { animation-name: from-right; }
+@keyframes from-left { from { opacity: 0; transform: translateX(-20px); } }
+@keyframes from-right { from { opacity: 0; transform: translateX(20px); } }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } }

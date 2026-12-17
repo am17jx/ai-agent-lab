@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'react';
+import { tr } from './studio/lang';
 import './agentBot.css';
 
 export type BotState = 'idle' | 'thinking' | 'waiting' | 'done' | 'error';
@@ -20,11 +21,11 @@ export function botStateFromRunStatus(status: string): BotState {
 }
 
 const LABELS: Record<BotState, string> = {
-  idle: 'نواة جاهزة',
-  thinking: 'نواة تشتغل',
-  waiting: 'نواة تنتظر موافقتك',
-  done: 'نواة خلصت',
-  error: 'صار خطأ',
+  idle: tr('نواة جاهزة', 'Agent ready'),
+  thinking: tr('نواة تشتغل', 'Agent working'),
+  waiting: tr('نواة تنتظر موافقتك', 'Agent waiting for your approval'),
+  done: tr('نواة خلصت', 'Agent finished'),
+  error: tr('صار خطأ', 'Something went wrong'),
 };
 
 // سرعة دوران الـ Agents حول النواة حسب الحالة (بالثواني)

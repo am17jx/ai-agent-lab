@@ -1,0 +1,9 @@
+{
+  "name": "agent-lab-speech",
+  "private": true,
+  "description": "مكتبة تحويل الكلام لنص. تتنزل بس لما المستخدم يطلبها من الواجهة (lib/studio/speech.js)",
+  "type": "module",
+  "dependencies": {
+    "@huggingface/transformers": "4.3.2"
+  }
+}

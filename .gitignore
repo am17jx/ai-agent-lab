@@ -4,3 +4,4 @@ runs/
 .claude/
 web/dist/
 *.tsbuildinfo
+.agent-lab/

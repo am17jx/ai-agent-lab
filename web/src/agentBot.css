@@ -1,9 +1,9 @@
 /* AgentBot "نواة": نواة طاقة تدور حولها الـ Agents، ووجهها موجة صوت */
 
 .agent-bot {
-  --blue: #007ba7;
-  --blue-light: #33b5e5;
-  --rose: #ff2d95;
+  --blue: #0e86b3;
+  --blue-light: #52c0e6;
+  --rose: #ff4b93;
   --red: #ff5a5a;
 
   /* ألوان النواة حسب الحالة */
@@ -47,7 +47,7 @@
 .agent-bot .sat-blue { fill: var(--blue-light); }
 .agent-bot .swirl-blob { fill: var(--swirl); opacity: 0.6; }
 .agent-bot .gloss { fill: #fff; opacity: 0.22; }
-.agent-bot .visor { fill: #0a0a0a; opacity: 0.82; stroke: #fff; stroke-opacity: 0.08; }
+.agent-bot .visor { fill: #070d14; opacity: 0.82; stroke: #fff; stroke-opacity: 0.08; }
 .agent-bot .face line,
 .agent-bot .face path { stroke: var(--face); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; fill: none; }
 .agent-bot .face rect { fill: var(--face); }
