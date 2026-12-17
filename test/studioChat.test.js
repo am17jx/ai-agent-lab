@@ -341,10 +341,13 @@ test('مشروع يحتاج ثقة: ما يشتغل Claude قبل القرار،
   const { chat, sdk } = makeChat({ trust: () => trust });
   await assert.rejects(chat.send({ text: 'x' }), code('NEEDS_TRUST'));
   assert.equal(sdk.queries.length, 0);
-  trust = { needsTrust: false, loadSettings: false, safeGit: true, rules: ['Bash(ls:*)'] };
+  // قاعدة بيها أقواس وفواصل توصل مثل ما هي، وما تمر بـ allowedTools (تنلصق هناك بفواصل وتنقص)
+  const rules = ['Bash(ls:*)', "Bash(sed -E 's/(^ +[A-Z]+: ).*/x, y/' a.yaml)"];
+  trust = { needsTrust: false, loadSettings: false, safeGit: true, rules };
   await chat.send({ text: 'x' });
   assert.deepEqual(sdk.queries[0].options.settingSources, ['user']);
-  assert.deepEqual(sdk.queries[0].options.allowedTools, ['Bash(ls:*)']);
+  assert.deepEqual(sdk.queries[0].options.settings, { permissions: { allow: rules } });
+  assert.deepEqual(sdk.queries[0].options.allowedTools, []);
   const risky = makeChat({ trust: () => ({ needsTrust: false, loadSettings: false, safeGit: false, rules: [] }) });
   await assert.rejects(risky.chat.send({ text: 'x' }), code('NEEDS_TRUST'));
 });
