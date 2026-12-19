@@ -19,9 +19,8 @@ It runs on your machine and uses the Claude Code login you already have. There i
 - **Talk instead of typing.** Speech recognition runs on your computer, in Arabic and English.
 - **Use it in Arabic or English.** One button switches the whole interface, including its direction.
 
-| | |
-| --- | --- |
 | ![Starting a team: a lead and three specialists](docs/images/en-team.png) **Teams** | ![The review page with isolated copies and changed files](docs/images/en-review.png) **Review and merge** |
+| --- | --- |
 | ![The list of issues found by checks and at run time](docs/images/en-issues.png) **Issues** | ![A written report with a diagram](docs/images/en-report.png) **Reports** |
 
 ## Get started
