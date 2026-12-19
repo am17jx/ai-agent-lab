@@ -1,35 +1,65 @@
 # Agent Lab
 
-A local workspace for working on your own projects with Claude. Open a folder, see what is in it, and give it tasks: to one agent that reads the code, edits files and runs commands with your permission, or to a team whose members you choose. Each project also has its own checks, list of issues, run page and token usage. The interface is in Arabic or English.
+**English** | [العربية](README.ar.md)
 
-Everything runs on your machine, with the Claude Code login that is already there.
+A local workspace for working on your own projects with Claude. Open a folder, write what you want, and one agent or a whole team works on it in a separate copy. You review every change before it reaches your files.
 
-> **بالعربي:** ضغطتين على `agent-lab.cmd` (أو `npm start`) تشغّل البرنامج وتفتحه بالمتصفح. أول مرة تاخذ وقت أطول، لأن المكتبات تتحمّل والواجهة تنبني. بعدها اضغط «افتح مجلد» واختار مشروعك. زر EN بالشريط الجانبي يقلب الواجهة للإنكليزي، وزر ع يرجّعها.
+![The overview page of a project: open issues, last check, tokens used, ready-made tasks and the message box](docs/images/en-overview.png)
 
-Started from [safa-thaaer/ai-agent-lab](https://github.com/safa-thaaer/ai-agent-lab) and rebuilt from there.
+It runs on your machine and uses the Claude Code login you already have. There is no server to sign up for and no extra API key to create.
 
-## Requirements
+## What you can do with it
 
-- Node.js 22.12 or newer
-- Claude Code, logged in (run `claude` in a terminal once, then `/login`)
+- **Give a task to one agent.** It reads the code, edits files and runs commands, and asks you before each step unless you choose otherwise.
+- **Give a goal to a team.** A lead splits the work between up to 5 specialists, who work at the same time and message each other. You can write to any of them.
+- **Review before merging.** Work happens in an isolated git copy. Read the diff, leave notes on lines, run the tests there, then merge only the files you want.
+- **Find problems.** Run checks for security, bugs, performance, tests and more. What they find, and errors from running your project, land in one list you can hand to an agent.
+- **Get written reports.** Threat model, architecture document, API reference and 12 others, with diagrams, written from your code. You can add your own kinds.
+- **Keep an eye on spending.** See tokens per day, model and session, and set a cap that pauses the work.
+- **Talk instead of typing.** Speech recognition runs on your computer, in Arabic and English.
+- **Use it in Arabic or English.** One button switches the whole interface, including its direction.
 
-## Start
+| | |
+| --- | --- |
+| ![Starting a team: a lead and three specialists](docs/images/en-team.png) **Teams** | ![The review page with isolated copies and changed files](docs/images/en-review.png) **Review and merge** |
+| ![The list of issues found by checks and at run time](docs/images/en-issues.png) **Issues** | ![A written report with a diagram](docs/images/en-report.png) **Reports** |
+
+## Get started
+
+You need:
+
+- [Node.js](https://nodejs.org) 22.12 or newer
+- [Claude Code](https://code.claude.com/docs), logged in: run `claude` in a terminal once, then `/login`
+- [Git](https://git-scm.com), for the separate copies and the review page
 
 ```bash
+git clone https://github.com/am17jx/ai-agent-lab.git
+cd ai-agent-lab
 npm start
 ```
 
-On Windows you can double-click `agent-lab.cmd` instead. The first start installs the packages and builds the interface, so it takes longer.
+The first start installs the packages and builds the interface, so it takes a few minutes. On Windows you can double-click `agent-lab.cmd` instead of running `npm start`.
 
 The app opens in your browser at `http://localhost:3000`, or at the next free port if another program uses that one. It keeps the same port next time. Set `PORT` to choose one yourself, and use `node start.js --no-open` to start without opening the browser.
 
-Keep the window open while you work. Ctrl+C stops the app and every agent it runs.
+**Keep the terminal window open while you work.** Closing it, or pressing Ctrl+C, stops the app and every agent it runs.
 
-## Language
+The app starts in Arabic: press **EN** at the bottom of the side rail, or **English** on the projects page, to switch.
 
-The app starts in Arabic. The **EN** button at the bottom of the side rail, or **English** on the projects page, switches the whole interface to English, left to right; **ع** switches back. The page reloads, and what you were typing stays. The choice is kept in your browser.
+It is developed and tried on Windows 11. The code has paths for macOS and Linux, but they have not been tried yet; if you run it there, an issue telling how it went is welcome.
 
-Things already written keep their language: session titles, saved reports, issues found earlier. Claude answers in the language you write to it in. The messages in the terminal window are always in English. This page uses the English names of buttons and sections.
+## Guide
+
+- [Working on a project](#working-on-a-project)
+- [Separate copies, review and merge](#separate-copies-review-and-merge)
+- [Teams](#teams)
+- [Sections of a project](#sections-of-a-project)
+- [Reports](#reports)
+- [Spending cap](#spending-cap)
+- [Voice input](#voice-input)
+- [Language](#language)
+- [Safety](#safety)
+- [Development](#development)
 
 ## Working on a project
 
@@ -51,12 +81,6 @@ The side panel shows the git changes and any file you open. Every message has a 
 
 Conversations are the ones Claude Code keeps itself, so sessions you started in the terminal appear here and can be continued here.
 
-## Voice input
-
-The microphone button turns speech into text in the message box, in Arabic or English. You read the text and send it yourself.
-
-The first press offers to download the speech model (Whisper large-v3-turbo): about 730 MB to download and 1.1 GB on disk, once. After that it works offline, and the recording never leaves your computer. It uses the graphics card through WebGPU when it can, and is slower on the processor. One recording can be up to 5 minutes. The model is kept in `~/.agent-lab/speech`; set `AGENT_LAB_SPEECH` to move it.
-
 ## Separate copies, review and merge
 
 In a git project, a new task or team works in a separate copy by default. The copy starts from your files as they are now, including changes you have not committed. Your own files stay untouched until you merge. The button under the message box switches a task back to editing your files directly.
@@ -71,9 +95,13 @@ In a git project, a new task or team works in a separate copy by default. The co
 
 Files that git ignores, such as `node_modules` and `.env`, are not in the copy at first. The test box installs the packages, and copies your `.env` files only if you tick that option: tests then run with your real settings, and the agent working in that copy can read them. The Run section always runs your own files. Copies live in `~/.agent-lab/copies`; set `AGENT_LAB_COPIES` to move them.
 
-## Spending cap
+## Teams
 
-The coin button under the message box sets a cap in tokens, as a percentage of your 5-hour limit, or both. When a task or a whole team reaches it, it stops and waits for you. Continuing gives it the same amount again. It can go a little over, because a response is counted only after it has started.
+Choose **Team**, write the goal, and choose who works on it. Either let the lead decide, with a limit of 1 to 5 members, or pick them yourself: frontend, backend, database, design, security, QA, tests, performance, DevOps, reviewer, docs, or a role you write. The lead studies the project and hands out tasks. The members work at the same time in the same folder, each on its own files, and message each other when they need something. You see the board, the messages and every step, and you can write to any member or stop it. A team that runs 60 turns without hearing from you pauses and waits.
+
+While a team works, a strip above it shows how many tokens it has used and how much of your 5-hour limit is gone. Click it to see who is using the most and how far each limit rose since the team started. Cached re-reads are listed separately because they cost much less.
+
+Each member is a full Claude session, so a team uses your Claude limits faster than a single agent.
 
 ## Sections of a project
 
@@ -109,13 +137,21 @@ Diagrams are Mermaid, drawn in the app. You can print a report or save it as PDF
 
 The session has no tools to edit files. Only the dependencies and test reports, and your own types if you allow it, can run commands, and each command asks you first. A report follows the structure of the standard it names; it is not a certificate, and Claude can be wrong, so review it before you rely on it. Two sessions of checks and reports run at the same time, the rest wait.
 
-## Teams
+## Spending cap
 
-Choose **Team**, write the goal, and choose who works on it. Either let the lead decide, with a limit of 1 to 5 members, or pick them yourself: frontend, backend, database, design, security, QA, tests, performance, DevOps, reviewer, docs, or a role you write. The lead studies the project and hands out tasks. The members work at the same time in the same folder, each on its own files, and message each other when they need something. You see the board, the messages and every step, and you can write to any member or stop it. A team that runs 60 turns without hearing from you pauses and waits.
+The coin button under the message box sets a cap in tokens, as a percentage of your 5-hour limit, or both. When a task or a whole team reaches it, it stops and waits for you. Continuing gives it the same amount again. It can go a little over, because a response is counted only after it has started.
 
-While a team works, a strip above it shows how many tokens it has used and how much of your 5-hour limit is gone. Click it to see who is using the most and how far each limit rose since the team started. Cached re-reads are listed separately because they cost much less.
+## Voice input
 
-Each member is a full Claude session, so a team uses your Claude limits faster than a single agent.
+The microphone button turns speech into text in the message box, in Arabic or English. You read the text and send it yourself.
+
+The first press offers to download the speech model (Whisper large-v3-turbo): about 730 MB to download and 1.1 GB on disk, once. After that it works offline, and the recording never leaves your computer. It uses the graphics card through WebGPU when it can, and is slower on the processor. One recording can be up to 5 minutes. The model is kept in `~/.agent-lab/speech`; set `AGENT_LAB_SPEECH` to move it.
+
+## Language
+
+The **EN** button at the bottom of the side rail, or **English** on the projects page, switches the whole interface to English, left to right; **ع** switches back. The page reloads, and what you were typing stays. The choice is kept in your browser.
+
+Things already written keep their language: session titles, saved reports, issues found earlier. Claude answers in the language you write to it in. The messages in the terminal window are always in English. This page uses the English names of buttons and sections.
 
 ## Safety
 
@@ -147,3 +183,13 @@ The tests use a fake Claude, so they don't use your limits.
 | `web/src/studio/` | The interface for them |
 | `speech/` | The speech-to-text process and its own packages, installed when you first use the microphone |
 | `.agent-lab/` | Your project list, saved teams, issues, reports, your own report types and check history. Not committed |
+
+## Contributing
+
+Issues and pull requests are welcome, in Arabic or English. Before you send a change, run both test suites. Text shown to the user goes through `tr('عربي', 'English')`, and a test fails if one language is missing.
+
+## Credits and license
+
+Started from [safa-thaaer/ai-agent-lab](https://github.com/safa-thaaer/ai-agent-lab) and rebuilt from there; the original history is kept in this repository.
+
+[ISC](LICENSE). This is an independent project, not made by or affiliated with Anthropic. Claude and Claude Code are products of Anthropic, and using them is subject to its terms.
