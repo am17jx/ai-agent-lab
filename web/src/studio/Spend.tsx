@@ -7,7 +7,7 @@ import { Popover, useNow } from './parts';
 import { useInfo } from './Pickers';
 import { formatRoute } from './route';
 import { money, risePercent, teamSpend } from './spending';
-import { WINDOWS, personName } from './text';
+import { WINDOWS, engineOf, personName } from './text';
 import type { Limits, TeamState } from './types';
 import { limitColor, usedPercent } from './Usage';
 
@@ -17,10 +17,15 @@ function Bar({ percent, color }: { percent: number; color: string }) {
   return <span aria-hidden className="block h-1 overflow-hidden rounded-full bg-line-strong"><span className={`block h-full rounded-full transition-[width] duration-500 ${color}`} style={{ width: `${percent}%` }} /></span>;
 }
 
-export function SpendDetails({ state, limits, now, plan = '', onPick }: { state: TeamState; limits: Limits | null; now: number; plan?: string; onPick?: () => void }) {
+export function SpendDetails({ state, limits, codexLimits, now, plan = '', onPick }: { state: TeamState; limits: Limits | null; codexLimits?: Limits | null; now: number; plan?: string; onPick?: () => void }) {
   const spend = teamSpend(state.members);
   const most = Math.max(1, ...spend.members.map((m) => m.tokens));
-  const windows = (limits?.windows ?? []).filter((w) => WINDOWS[w.id]);
+  // كل محرك بحدوده، واللي ما مشترك بهذا الفريق ما ينعرض. rise: اسمه بسجل الفريق (شوف team.js)
+  const engines = new Set(state.members.map((m) => engineOf(m.model)));
+  const windows = [
+    ...(engines.has('claude') ? limits?.windows ?? [] : []).filter((w) => WINDOWS[w.id]).map((w) => ({ ...w, key: w.id, name: WINDOWS[w.id].name })),
+    ...(engines.has('codex') ? codexLimits?.windows ?? [] : []).map((w) => ({ ...w, key: `codex_${w.id}`, name: `Codex: ${WINDOWS[w.id]?.name ?? tr('حد الاستخدام', 'Usage limit')}` })),
+  ];
   return (
     <div className="space-y-4 p-4 text-xs leading-relaxed text-ink-subtle">
       <section>
@@ -43,10 +48,10 @@ export function SpendDetails({ state, limits, now, plan = '', onPick }: { state:
           <h3 className="text-[13px] text-ink">{tr('حدود اشتراكك', "Your plan's limits")}</h3>
           {windows.map((w) => {
             const percent = usedPercent(w, now);
-            const rise = state.limits?.find((x) => x.id === w.id)?.rise;
+            const rise = state.limits?.find((x) => x.id === w.key)?.rise;
             return (
-              <div key={w.id}>
-                <p className="mb-1 flex justify-between gap-3"><span>{WINDOWS[w.id].name}</span><Num className="text-ink-muted">{`${percent}%`}</Num></p>
+              <div key={w.key}>
+                <p className="mb-1 flex justify-between gap-3"><span>{w.name}</span><Num className="text-ink-muted">{`${percent}%`}</Num></p>
                 <Bar percent={percent} color={limitColor(percent)} />
                 {rise !== undefined && <p className="mt-1">{rise > 0 ? <>{tr('زاد ', 'Up ')}<Num className="text-ink-muted">{risePercent(rise)}</Num>{tr(' والفريق يشتغل', ' while the team worked')}</> : tr('بعده ما زاد من بدا الفريق', 'No increase yet since the team started')}</p>}
               </div>
@@ -65,7 +70,8 @@ export function SpendDetails({ state, limits, now, plan = '', onPick }: { state:
 
 export function SpendStrip({ state }: { state: TeamState }) {
   const now = useNow();
-  const limits = useApp()?.limits ?? null;
+  const app = useApp();
+  const limits = app?.limits ?? null;
   const info = useInfo();
   const { total } = teamSpend(state.members);
   if (!total) return null;
@@ -93,7 +99,7 @@ export function SpendStrip({ state }: { state: TeamState }) {
           </button>
         )}
       >
-        {(close) => <SpendDetails state={state} limits={limits} now={now} plan={info.data?.plan} onPick={close} />}
+        {(close) => <SpendDetails state={state} limits={limits} codexLimits={app?.codexLimits} now={now} plan={info.data?.plan} onPick={close} />}
       </Popover>
     </div>
   );

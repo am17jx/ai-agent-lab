@@ -18,6 +18,7 @@ import { ConnectorsMenu, ContextMeter, ModePicker, ModelPicker, useInfo } from '
 import { go } from './route';
 import { spent } from './spending';
 import { blocked } from './trust';
+import { engineOf } from './text';
 import { Opening, TopBar } from './TopBar';
 import type { ChatSettings, Project, TokenUsage, UserItem } from './types';
 import { useTrusted } from './useTrusted';
@@ -85,12 +86,14 @@ export function ChatView({ project, cid, isNew, title, hero, onSent }: {
   const searchFiles = useCallback((query: string, signal: AbortSignal) => api.search(pid, query, signal, copy), [pid, copy]);
   const busy = state !== null && state.status !== 'idle';
 
+  const codex = engineOf(state?.settings.model) === 'codex';
   const context = useMemo<ChatContextValue>(() => ({
     pid,
     cid,
     busy,
     showChanges: layout.showChanges,
-    undo: async (item) => {
+    // Codex ما يحفظ نسخة من الملفات قبل كل رسالة
+    undo: codex ? undefined : async (item) => {
       const plan = await attempt(api.rewind(pid, cid, item.uuid, true));
       if (plan) plan.files.length ? setUndo({ item, ...plan }) : toast(tr('ملفات المشروع ما تغيّرت من بعد هاي الرسالة', 'No project files have changed since this message'), 'info');
     },
@@ -106,7 +109,7 @@ export function ChatView({ project, cid, isNew, title, hero, onSent }: {
         toast(tr('رجّعت النص للكتابة. الصور ضيفها من جديد', 'The text is back in the message box. Add the images again'), 'info');
       } else send({ text: item.text, images: [] });
     },
-  }), [pid, cid, busy, layout.showChanges, draftKey, send]);
+  }), [pid, cid, busy, codex, layout.showChanges, draftKey, send]);
 
   if (!state) {
     return (
@@ -156,7 +159,7 @@ export function ChatView({ project, cid, isNew, title, hero, onSent }: {
           tools: (
             <>
               <ModePicker value={settings.mode} onChange={(mode) => configure({ mode })} />
-              <ModelPicker model={settings.model} effort={settings.effort} onModel={(model) => configure({ model })} onEffort={(effort) => configure({ effort })} />
+              <ModelPicker engine={state.items.length ? engineOf(settings.model) : undefined} model={settings.model} effort={settings.effort} onModel={(model) => configure({ model })} onEffort={(effort) => configure({ effort })} />
               <ConnectorsMenu on={settings.connectors} servers={state.servers} onChange={(connectors) => configure({ connectors })} />
               {isNew && <IsolationToggle isolation={isolation} />}
               <BudgetPicker scope="chat" value={settings.budget} used={spent(state.usage) - state.budgetFrom} onChange={(budget) => configure({ budget })} />

@@ -2,13 +2,13 @@
 // السيرفر يرسل كود، والكلام للمستخدم كله هنا
 import { resetTime, tokens } from './format';
 import { tr } from './lang';
-import type { AutoRunItem, ChangeStatus, CheckRun, ConflictWhy, Effort, Issue, IssueKind, IssueStatus, Limits, MemberStatus, Mode, ModelInfo, NoticeItem, OverBudget, Place, RunInfo, Severity, TaskStatus, TeamReason, TeamStatus, TurnItem } from './types';
+import type { AutoRunItem, ChangeStatus, CheckRun, ConflictWhy, Effort, Info, Issue, IssueKind, IssueStatus, Limits, MemberStatus, Mode, ModelInfo, NoticeItem, OverBudget, Place, RunInfo, Severity, TaskStatus, TeamReason, TeamStatus, TurnItem } from './types';
 
 export const MODES: Record<Mode, { name: string; note: string }> = {
   default: { name: tr('يسألني', 'Ask me'), note: tr('يقرا بحرية، ويسألك قبل كل تعديل وقبل كل أمر', 'Reads freely, and asks you before every edit and every command') },
   acceptEdits: { name: tr('يعدّل لوحده', 'Edit by itself'), note: tr('يعدّل ملفات المشروع بدون سؤال، ويسألك قبل الأوامر', 'Edits project files without asking, and asks you before commands') },
   plan: { name: tr('يخطط أول', 'Plan first'), note: tr('يقرا ويبحث ويكتب خطة، وما يغيّر شي لحد ما توافق عليها', 'Reads, researches and writes a plan, and changes nothing until you approve it') },
-  auto: { name: tr('تلقائي', 'Automatic'), note: tr('Claude يقيّم كل خطوة: الآمنة تمشي لوحدها، والخطرة توقف', 'Claude judges every step: safe ones go ahead, risky ones stop') },
+  auto: { name: tr('تلقائي', 'Automatic'), note: tr('كل خطوة تنفحص قبل ما تصير: الآمنة تمشي لوحدها، والخطرة توقف', 'Every step is judged first: safe ones go ahead, risky ones stop') },
   bypassPermissions: { name: tr('بدون أسئلة', 'No questions'), note: tr('ينفّذ كل شي بدون ما يسأل. بس لمشروع عندك نسخة منه', 'Does everything without asking. Only for a project you have a copy of') },
 };
 
@@ -20,10 +20,16 @@ const FAMILIES: [RegExp, string][] = [
 ];
 export const modelNote = (m: ModelInfo) => FAMILIES.find(([match]) => match.test(m.resolved || m.value))?.[1] ?? m.description;
 
+export type Engine = 'claude' | 'codex';
+export const engineOf = (model: string | undefined): Engine => (model?.startsWith('codex:') ? 'codex' : 'claude'); // مثل السيرفر
+
+// اختيار محفوظ لموديل Codex والربط انطفى: نرجع لـ Claude
+export const usableModel = (model: string, info?: Info) => (info?.codex?.state === 'off' && engineOf(model) === 'codex' ? 'default' : model);
+
 // اسم الموديل المختار. 'default' يعني الموديل اللي ينصح بيه Claude هسه، فنعرض اسمه الفعلي
 export function modelName(value: string, models: ModelInfo[]): string {
   const model = models.find((m) => m.value === value);
-  if (value !== 'default') return model?.name ?? value;
+  if (value !== 'default') return model?.name ?? value.replace(/^codex:/, '');
   return models.find((m) => m.value !== 'default' && m.resolved === model?.resolved)?.name ?? tr('الافتراضي', 'Default');
 }
 
@@ -60,6 +66,7 @@ export const planName = (plan: string) => (plan ? SUBSCRIPTIONS[plan] ?? plan.re
 export const WINDOWS: Record<string, { short: string; name: string }> = {
   five_hour: { short: tr('5 س', '5h'), name: tr('حد الخمس ساعات', 'Five-hour limit') },
   seven_day: { short: tr('أسبوع', 'Week'), name: tr('حد الأسبوع', 'Weekly limit') },
+  day: { short: tr('يوم', 'Day'), name: tr('حد اليوم', 'Daily limit') },
 };
 
 // أخطاء Claude: شنو صار، وشنو يسوي المستخدم
@@ -88,7 +95,7 @@ export const CONFLICTS: Record<ConflictWhy, string> = {
   special: tr('هذا رابط أو مشروع داخلي، وما يندمج من هنا.', "This is a link or a nested project, and can't be merged from here."),
 };
 
-const overText = (b?: OverBudget) => (!b ? tr('وصل سقف الصرف', 'Spending cap reached') : b.by === 'tokens' ? tr(`وصل سقف الصرف: ${tokens(b.used)} من ${tokens(b.cap)} توكن`, `Spending cap reached: ${tokens(b.used)} of ${tokens(b.cap)} tokens`) : tr(`وصل سقفك من حد الـ 5 ساعات: ${b.used}%${b.resetsAt ? `، ويتجدد ${resetTime(b.resetsAt)}` : ''}`, `Your cap on the 5-hour limit was reached: ${b.used}%${b.resetsAt ? `, resets ${resetTime(b.resetsAt)}` : ''}`));
+const overText = (b?: OverBudget) => (!b ? tr('وصل سقف الصرف', 'Spending cap reached') : b.by === 'tokens' ? tr(`وصل سقف الصرف: ${tokens(b.used)} من ${tokens(b.cap)} توكن`, `Spending cap reached: ${tokens(b.used)} of ${tokens(b.cap)} tokens`) : tr(`وصل سقفك من ${b.engine ? 'حد Codex' : 'حد الـ 5 ساعات'}: ${b.used}%${b.resetsAt ? `، ويتجدد ${resetTime(b.resetsAt)}` : ''}`, `Your cap on the ${b.engine ? 'Codex' : '5-hour'} limit was reached: ${b.used}%${b.resetsAt ? `, resets ${resetTime(b.resetsAt)}` : ''}`));
 
 export function noticeText(item: NoticeItem, limits?: Limits | null): { text: string; detail?: string } {
   switch (item.code) {
@@ -122,6 +129,7 @@ const TURN_REASONS: Record<string, string> = {
 export const turnError = (item: TurnItem) => TURN_REASONS[item.reason ?? ''] ?? tr('وقف بسبب خطأ.', 'It stopped because of an error.');
 
 export const RETRY: Record<string, string> = {
+  codex: tr('Codex ما رد', "Codex didn't respond"),
   overloaded: tr('سيرفرات Claude مزدحمة', "Claude's servers are busy"), rate_limit: tr('وصلت حد الاستخدام', "You've reached the usage limit"), server_error: tr('خطأ بسيرفرات Claude', "Error on Claude's servers"),
 };
 

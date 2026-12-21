@@ -16,7 +16,7 @@ import { Markdown } from './Markdown';
 import { Nucleus, attempt, buttons, memberGlow } from './parts';
 import { ContextMeter, useInfo } from './Pickers';
 import { formatRoute, go } from './route';
-import { LEAD_NAME, MEMBERS, TASKS, personName } from './text';
+import { LEAD_NAME, MEMBERS, TASKS, engineOf, modelName, personName } from './text';
 import { Opening, TopBar } from './TopBar';
 import type { Member, Project, TeamState } from './types';
 import { useTrusted } from './useTrusted';
@@ -38,6 +38,7 @@ function MemberTabs({ pid, team, current }: { pid: string; team: TeamState; curr
 }
 
 function About({ member, team }: { member: Member; team: TeamState }) {
+  const models = useInfo().data?.models ?? [];
   const task = team.tasks.find((t) => t.id === member.current);
   let body: ReactNode = null;
   if (member.lead) body = <p className="text-[13px] leading-relaxed text-ink-subtle">{tr('يقسم الشغل ويتابعه ويراجعه. ما عنده أدوات تعديل، فكل تغيير بالملفات يسويه عضو.', 'Splits up the work, follows it and reviews it. The lead has no editing tools, so every file change is made by a member.')}</p>;
@@ -54,6 +55,7 @@ function About({ member, team }: { member: Member; team: TeamState }) {
     <section aria-label={tr('عن العضو', 'About this member')} className="mb-5 space-y-2.5 rounded-[16px] surface px-4 py-3.5">
       {member.role && <p dir={dirOf(member.role)} className="text-page text-[13px] leading-relaxed text-ink-muted">{member.role}</p>}
       {body}
+      {member.model && <p className="text-xs text-ink-subtle">{tr('يشتغل بـ ', 'Runs on ')}<bdi dir="ltr">{engineOf(member.model) === 'codex' ? 'Codex' : 'Claude'} · {modelName(member.model, models)}</bdi></p>}
       {member.status === 'held' && <p className="text-[13px] text-amber">{tr('أوقفته. اكتبله حتى يرجع للشغل.', 'You stopped this member. Send a message to bring them back to work.')}</p>}
       {member.error && <p className="text-[13px] leading-relaxed text-danger wrap-anywhere">{tr('وقف بخطأ: ', 'Stopped with an error: ')}<bdi>{member.error}</bdi></p>}
     </section>

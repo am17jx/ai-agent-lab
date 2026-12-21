@@ -64,6 +64,8 @@ function signal(op: AppOp) {
       return invalidate((key) => key === urls.issues(op.projectId));
     case 'checks':
       return invalidate((key) => key === urls.checks(op.projectId) || key === urls.reports(op.projectId)); // كتابة التقرير تمشي بسجل الفحوصات
+    case 'info':
+      return invalidate((key) => key === urls.info || key === urls.codex);
     case 'catalog':
       return invalidate((key) => key === urls.catalog);
     case 'reports':

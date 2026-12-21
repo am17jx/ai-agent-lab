@@ -54,7 +54,7 @@ export function UsageView({ project }: { project: Project }) {
           <dl className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-px overflow-hidden rounded-[16px] border border-line bg-line">
             <Stat label={tr(`بآخر ${report.days.length} ${report.days.length === 7 ? 'أيام' : 'يوم'}`, `Last ${report.days.length} ${report.days.length === 7 ? 'days' : 'days'}`)} value={tokens(total)} note={count(report.sessionCount, NOUNS.session)} strong />
             <Stat label={tr('اليوم', 'Today')} value={tokens(spent(report.today))} note={tr(`كتب ${tokens(report.today.output)}`, `wrote ${tokens(report.today.output)}`)} />
-            <Stat label={tr('كتبه Claude', 'Written by Claude')} value={tokens(report.total.output)} note={tr('الأغلى بالتوكنز', 'The most expensive tokens')} />
+            <Stat label={tr('المكتوب', 'Written')} value={tokens(report.total.output)} note={tr('الأغلى بالتوكنز', 'The most expensive tokens')} />
             <Stat label={tr('أعاد قرايته من الذاكرة', 'Re-read from the cache')} value={tokens(report.total.cacheRead)} note={tr('أرخص بهواي، وبرا المجموع', 'Much cheaper, and not in the total')} />
           </dl>
 
@@ -68,7 +68,7 @@ export function UsageView({ project }: { project: Project }) {
               </div>
               <TopSessions pid={pid} list={report.sessions} now={now} />
             </>
-          ) : <Blank icon={Gauge} title={tr('ما انصرف شي بهاي الفترة', 'Nothing was used in this period')}>{tr('أول ما يشتغل Claude على المشروع تبين الأرقام هنا.', 'The numbers show up here as soon as Claude works on the project.')}</Blank>}
+          ) : <Blank icon={Gauge} title={tr('ما انصرف شي بهاي الفترة', 'Nothing was used in this period')}>{tr('أول ما يشتغل الـ Agent على المشروع تبين الأرقام هنا.', 'The numbers show up here as soon as an agent works on the project.')}</Blank>}
         </>
       )}
       <section aria-label={tr('حدود اشتراكك', "Your plan's limits")} className="max-w-sm"><Heading>{tr('حدود اشتراكك', "Your plan's limits")}</Heading><UsageCard /></section>

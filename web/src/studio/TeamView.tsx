@@ -25,7 +25,7 @@ import { RequestDock } from './Requests';
 import { formatRoute, go } from './route';
 import { spent, teamSpend } from './spending';
 import { SpendStrip } from './Spend';
-import { MEMBERS, teamReason } from './text';
+import { MEMBERS, engineOf, teamReason } from './text';
 import { Opening, TopBar } from './TopBar';
 import type { Item, Member, Project, TeamSettings, TeamState } from './types';
 import { useTrusted } from './useTrusted';
@@ -91,7 +91,7 @@ export function TeamView({ project, tid }: { project: Project; tid: string }) {
   const copy = useFiles()?.copy;
   const searchFiles = useCallback((query: string, signal: AbortSignal) => api.search(pid, query, signal, copy), [pid, copy]);
   const satellites = useMemo<Satellite[]>(() => (state?.members ?? []).filter((m) => !m.lead).map((m) => ({
-    name: m.name, note: memberNote(m, state!), glow: memberGlow(m.status), href: formatRoute({ page: 'project', pid, team: tid, member: m.id }), spent: spentBy(m),
+    name: m.name, codex: engineOf(m.model) === 'codex', note: memberNote(m, state!), glow: memberGlow(m.status), href: formatRoute({ page: 'project', pid, team: tid, member: m.id }), spent: spentBy(m),
   })), [state, pid, tid]);
 
   if (!state) {
@@ -145,7 +145,7 @@ export function TeamView({ project, tid }: { project: Project; tid: string }) {
             tools={(
               <>
                 <ModePicker value={settings.mode} modes={TEAM_MODES} scope={tr('هذا الفريق', 'this team')} onChange={(mode) => configure({ mode })} />
-                <ModelPicker label={tr('موديل القائد', 'Lead model')} prefix={tr('القائد', 'Lead')} model={settings.model} effort={settings.effort} onModel={(model) => configure({ model })} onEffort={(effort) => configure({ effort })} />
+                <ModelPicker engine={engineOf(settings.model)} label={tr('موديل القائد', 'Lead model')} prefix={tr('القائد', 'Lead')} model={settings.model} effort={settings.effort} onModel={(model) => configure({ model })} onEffort={(effort) => configure({ effort })} />
                 <span className="@max-md:hidden"><ModelPicker label={tr('موديل الأعضاء', "Members' model")} prefix={tr('الأعضاء', 'Members')} model={settings.memberModel} onModel={(memberModel) => configure({ memberModel })} /></span>
                 <BudgetPicker scope="team" value={settings.budget} used={teamSpend(state.members).total - (state.budgetFrom ?? 0)} onChange={(budget) => configure({ budget })} />
               </>

@@ -36,6 +36,7 @@ export interface Satellite {
   href?: string;
   spent?: string; // شكد صرف توكن
   ghost?: boolean; // مكان لعضو بعده ما انضم
+  codex?: boolean; // يشتغل بـ Codex
 }
 
 // ---- الإشارات ----
@@ -92,12 +93,13 @@ const EDGE: Record<Glow, string> = {
 };
 
 function Card({ member, className = '', style }: { member: Satellite; className?: string; style?: CSSProperties }) {
-  const { name, note, glow, href, ghost, spent } = member;
+  const { name, note, glow, href, ghost, spent, codex } = member;
   const inner = (
     <>
       <span className="flex items-center gap-2">
         <Nucleus state={glow} size={17} />
         <bdi className="min-w-0 truncate text-[13.5px] font-medium text-ink">{name}</bdi>
+        {codex && name !== 'Codex' && <bdi dir="ltr" className="shrink-0 rounded-full border border-line-strong px-1.5 text-[10px] leading-4 text-ink-muted">Codex</bdi>}
         {spent && <bdi dir="ltr" title={tr(`صرف ${spent} توكن`, `Used ${spent} tokens`)} className="shrink-0 text-[11px] tabular-nums text-ink-subtle">{spent}</bdi>}
       </span>
       <span dir={dirOf(note)} title={note} className={`mt-0.5 block truncate text-page text-xs ${glow === 'waiting' ? 'text-rose-light' : glow === 'error' ? 'text-danger' : 'text-ink-subtle'}`}>{note}</span>

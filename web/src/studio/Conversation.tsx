@@ -102,7 +102,7 @@ export function Conversation({ state, empty, above, composer, onSend, onDecide, 
 function Ended({ detail }: { detail: string }) {
   return (
     <div role="alert" className="mt-4 rounded-xl border border-danger/40 px-3.5 py-2.5 text-[13.5px] text-danger">
-      {tr('جلسة Claude انسدت فجأة. أرسل رسالة وتكمل من نفس المكان.', 'The Claude session closed unexpectedly. Send a message and it picks up where it left off.')}
+      {tr('الجلسة انسدت فجأة. أرسل رسالة وتكمل من نفس المكان.', 'The session closed unexpectedly. Send a message and it picks up where it left off.')}
       {detail && <details className="mt-1 text-xs text-ink-subtle"><summary className="cursor-pointer">{tr('التفاصيل', 'Details')}</summary><pre dir="ltr" className="mt-1 whitespace-pre-wrap font-mono wrap-anywhere">{detail}</pre></details>}
     </div>
   );

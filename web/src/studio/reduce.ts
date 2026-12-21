@@ -66,7 +66,7 @@ export function applyApp(state: AppState, ops: AppOp[]): AppState {
     if (op.op === 'chat') next = { ...next, chats: replace(next.chats, op.chat) };
     else if (op.op === 'team') next = { ...next, teams: replace(next.teams, op.team) };
     else if (op.op === 'team_removed') next = { ...next, teams: next.teams.filter((t) => t.id !== op.teamId) };
-    else if (op.op === 'limits') next = { ...next, limits: op.limits };
+    else if (op.op === 'limits') next = { ...next, [op.engine === 'codex' ? 'codexLimits' : 'limits']: op.limits };
   }
   return next;
 }
