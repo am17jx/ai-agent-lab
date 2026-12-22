@@ -30,13 +30,14 @@ export async function openCaptured(pid: string, url: string) {
 const LOGIN_NOTE = tr('عنوان المعاينة غير عنوان مشروعك. فإذا تسجيل الدخول مربوط بعنوان ثابت (مثل Keycloak أو Google)، ممكن يرفضه: سجّل دخولك بالعنوان الأصلي.', "The preview's address is different from your project's address. If sign-in is tied to a fixed address (such as Keycloak or Google), it may refuse: sign in at the original address.");
 
 function Links({ pid, urls: list }: { pid: string; urls: string[] }) {
+  const previewOnly = useQuery<RunList>(urls.run(pid)).data?.previewOnly;
   return (
     <ul className="space-y-1.5">
       {list.map((url) => (
         <li key={url} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
           <bdi dir="ltr" className="font-mono text-[12.5px] text-ink">{url}</bdi>
           <button type="button" onClick={() => openCaptured(pid, url)} title={LOGIN_NOTE} className="flex items-center gap-1.5 text-sky hover:text-sky-light"><Radar size={14} />{tr(' افتح والتقط الأخطاء', ' Open and capture errors')}</button>
-          <a href={url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 text-ink-subtle hover:text-ink"><ExternalLink size={13} />{tr(' افتح عادي', ' Open normally')}</a>
+          {!previewOnly && <a href={url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 text-ink-subtle hover:text-ink"><ExternalLink size={13} />{tr(' افتح عادي', ' Open normally')}</a>}
         </li>
       ))}
     </ul>

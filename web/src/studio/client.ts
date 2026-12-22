@@ -1,6 +1,6 @@
 // طلبات /api/studio. كل طلب يغيّر شي ينرسل بهيدر خاص، والسيرفر يرفضه بدونه (حماية من المواقع الثانية)
 import { LANG, tr } from './lang';
-import type { ChatSettings, ChatSummary, CheckId, CheckRun, Decision, Effort, Info, Issue, IssueKind, Item, MergeResult, Preview, ReviewNote, Project, Report, ReportRun, ReportTypeInput, RunInfo, Severity, Skill, StaffPick, Suggestion, TeamSettings, TeamSummary } from './types';
+import type { ChatSettings, ChatSummary, CheckId, CheckRun, CodexInfo, Decision, Effort, Info, Issue, IssueKind, Item, MergeResult, Preview, ReviewNote, Project, Report, ReportRun, ReportTypeInput, RunInfo, Severity, Skill, StaffPick, Suggestion, TeamSettings, TeamSummary } from './types';
 
 export const BASE = '/api/studio';
 
@@ -56,6 +56,7 @@ export interface SpeechStatus {
 // المسارات اللي تنقرا بس (useQuery يستخدمها)
 export const urls = {
   info: '/info',
+  codex: '/codex',
   projects: '/projects',
   catalog: '/catalog',
   places: '/places',
@@ -85,6 +86,9 @@ export const urls = {
 
 export const api = {
   info: (fresh = false) => call<Info>('GET', `/info${fresh ? '?fresh=1' : ''}`),
+
+  // تشغيله من جديد يعيد فحص Codex
+  setCodex: (on: boolean) => call<CodexInfo>('PUT', urls.codex, { on }),
 
   projects: () => call<{ projects: Project[]; suggestions: Suggestion[] }>('GET', '/projects'),
   openProject: (path: string) => call<Project>('POST', '/projects', { path }),

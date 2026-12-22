@@ -8,11 +8,12 @@ import { tr } from './lang';
 import { Hero, KindSwitch, Starters } from './NewSession';
 import { Orbit, type Satellite } from './Orbit';
 import { Segmented, toast } from './parts';
-import { ModePicker, ModelPicker, TEAM_MODES } from './Pickers';
+import { ModePicker, ModelPicker, TEAM_MODES, useInfo } from './Pickers';
 import { invalidate, useQuery } from './query';
 import { go } from './route';
-import { StaffPicker, staffName, staffNote } from './StaffPicker';
+import { StaffPicker, staffModel, staffName, staffNote, withoutCodex } from './StaffPicker';
 import { useStored } from './storage';
+import { engineOf, usableModel } from './text';
 import { TopBar } from './TopBar';
 import type { Catalog, Project, StaffPick, TeamSettings } from './types';
 import { useTrusted } from './useTrusted';
@@ -38,15 +39,19 @@ export function TeamStart({ project }: { project: Project }) {
   const isolation = useIsolation(pid);
   const [saved, setSaved] = useStored<TeamSettings>('team', DEFAULTS);
   const [own, setOwn] = useStored('team-own', false); // المستخدم يختار الموظفين بنفسه
-  const [staff, setStaff] = useStored<StaffPick[]>('team-staff', NO_STAFF);
+  const [savedStaff, setStaff] = useStored<StaffPick[]>('team-staff', NO_STAFF);
+  const info = useInfo().data;
+  const codexOff = info?.codex?.state === 'off';
+  const staff = useMemo(() => (codexOff ? withoutCodex(savedStaff) : savedStaff), [codexOff, savedStaff]);
   const roles = useQuery<Catalog>(urls.catalog).data?.roles;
   const [noQuestions, setNoQuestions] = useState(false); // «بدون أسئلة» لهذا الفريق بس، وما تنحفظ للجاي
   const [starting, setStarting] = useState(false);
-  const settings: TeamSettings = { ...DEFAULTS, ...saved, ...(noQuestions && { mode: 'bypassPermissions' as const }) };
+  const chosen = { ...DEFAULTS, ...saved };
+  const settings: TeamSettings = { ...chosen, model: usableModel(chosen.model, info), memberModel: usableModel(chosen.memberModel, info), ...(noQuestions && { mode: 'bypassPermissions' as const }) };
   const draftKey = `team:new:${pid}`;
   const members = useMemo<Satellite[]>(() => (own
-    ? staff.map((p) => ({ name: staffName(p, roles ?? []), note: staffNote(p, roles ?? []), glow: 'idle' }))
-    : Array.from({ length: settings.size }, (_, i) => ({ name: tr(`موظف ${i + 1}`, `Specialist ${i + 1}`), note: tr('القائد يختاره', 'Chosen by the lead'), glow: 'idle', ghost: true }))), [own, staff, roles, settings.size]);
+    ? staff.map((p) => ({ name: staffName(p, roles ?? []), note: staffNote(p, roles ?? []), codex: engineOf(staffModel(p) ?? settings.memberModel) === 'codex', glow: 'idle' }))
+    : Array.from({ length: settings.size }, (_, i) => ({ name: tr(`موظف ${i + 1}`, `Specialist ${i + 1}`), note: tr('القائد يختاره', 'Chosen by the lead'), glow: 'idle', ghost: true }))), [own, staff, roles, settings.size, settings.memberModel]);
   const searchFiles = useCallback((query: string, signal: AbortSignal) => api.search(pid, query, signal), [pid]);
 
   const set = (changes: Partial<TeamSettings>) => setSaved({ ...DEFAULTS, ...saved, ...changes });
@@ -77,7 +82,7 @@ export function TeamStart({ project }: { project: Project }) {
             <KindSwitch pid={pid} value="team" className="mx-auto w-fit" />
             <div className="flex flex-wrap items-center justify-center gap-x-7 gap-y-4 rounded-[16px] surface px-5 py-4 text-[13px] text-ink-subtle">
               <Segmented label={tr('منو يختار الموظفين', 'Who chooses the specialists')} value={own ? 'own' : 'auto'} onChange={(v) => setOwn(v === 'own')} options={[{ value: 'auto', label: tr('القائد يختار الموظفين', 'The lead chooses') }, { value: 'own', label: tr('أنا أختارهم', 'I choose') }]} />
-              {own ? <div className="basis-full"><StaffPicker value={staff} onChange={setStaff} /></div> : <span className="flex items-center gap-3">
+              {own ? <div className="basis-full"><StaffPicker value={staff} model={settings.memberModel} onChange={setStaff} /></div> : <span className="flex items-center gap-3">
                 {tr('لحد كم موظف', 'Up to how many')}
                 <Segmented label={tr('عدد الموظفين', 'Number of specialists')} value={String(settings.size) as (typeof SIZES)[number]} options={SIZES.map((n) => ({ value: n, label: n }))} onChange={(n) => set({ size: Number(n) })} />
               </span>}
@@ -85,7 +90,7 @@ export function TeamStart({ project }: { project: Project }) {
                 <ModelPicker side="bottom" label={tr('موديل القائد', 'Lead model')} prefix={tr('القائد', 'Lead')} model={settings.model} effort={settings.effort} onModel={(model) => set({ model })} onEffort={(effort) => set({ effort })} />
                 <ModelPicker side="bottom" label={tr('موديل الموظفين', "Specialists' model")} prefix={tr('الموظفين', 'Specialists')} model={settings.memberModel} onModel={(memberModel) => set({ memberModel })} />
               </span>
-              <p className="basis-full text-center text-xs leading-relaxed">{tr('كل موظف جلسة Claude لوحده، فالفريق يصرف أكثر من Agent واحد. الصرف يبين قدامك وهو يشتغل، وتكدر تحطله سقف من تحت ويوقف لوحده.', 'Each specialist is a separate Claude session, so a team uses more than one agent does. Usage shows as it works, and you can set a cap below so it stops by itself.')}</p>
+              <p className="basis-full text-center text-xs leading-relaxed">{tr('كل موظف جلسة كاملة لوحده، فالفريق يصرف أكثر من Agent واحد. الصرف يبين قدامك وهو يشتغل، وتكدر تحطله سقف من تحت ويوقف لوحده.', 'Each specialist is a full session of its own, so a team uses more than one agent does. Usage shows as it works, and you can set a cap below so it stops by itself.')}</p>
             </div>
             <Starters list={project.blank ? EMPTY : EXISTING} draftKey={draftKey} />
           </Hero>

@@ -1,11 +1,12 @@
 // سيرفر البرنامج: الواجهة والـ API بمنفذ واحد. يسمع على 127.0.0.1 فقط (مو على الشبكة)، وبدون cors.
+// AGENT_LAB_BIND يغيّر العنوان، وهو للكونتينر بس: هناك compose.yaml هو اللي يخلي المنفذ على جهازك وحده
 // الاستخدام: npm start (start.js: البرنامج كامل)، أو node server.js للـ API وحده (المنفذ من PORT، الافتراضي 3000)
 const path = require('path');
 const express = require('express');
 const { createStudio } = require('./lib/studio');
 const { isFree, pickPort, running, claim } = require('./lib/instance');
 
-const HOST = '127.0.0.1';
+const HOST = process.env.AGENT_LAB_BIND || '127.0.0.1';
 const WEB_DIST = path.join(__dirname, 'web', 'dist'); // الواجهة بعد npm run build: يقدمها نفس السيرفر
 // أسماء هذا الجهاز بس. الـ proxy مال Vite يمرر نفس الـ Host اللي فتحه المتصفح (localhost:5173 مثلًا)
 const LOCAL_HOSTS = ['127.0.0.1', 'localhost', '[::1]'];
@@ -43,7 +44,7 @@ async function start({ port } = {}) {
   if (other) return { url: addressOf(other.port), already: true };
   if (port && !(await isFree(port))) throw new Error(`Port ${port} is used by another program. Run npm start to pick a free one, or set another with PORT`);
   const chosen = port ?? (await pickPort());
-  const studio = createStudio({ log: console.log });
+  const studio = createStudio({ log: console.log, codexCommand: ['codex'] });
   await new Promise((resolve, reject) => {
     createApp({ studio }).listen(chosen, HOST, (err) => (err ? reject(err) : resolve()));
   });

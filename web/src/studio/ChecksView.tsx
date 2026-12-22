@@ -8,13 +8,13 @@ import { tr } from './lang';
 import { useApp } from './live';
 import { Markdown } from './Markdown';
 import { IconButton, Nucleus, Segmented, attempt, buttons, useNow } from './parts';
-import { ModelPicker } from './Pickers';
+import { ModelPicker, useInfo } from './Pickers';
 import { useQuery } from './query';
 import { formatRoute } from './route';
 import { Crumb, Heading, Problem, SectionPage, Waiting } from './Section';
 import { spent } from './spending';
 import { useStored } from './storage';
-import { CHECK_STATUS, VERIFY_NAME } from './text';
+import { CHECK_STATUS, VERIFY_NAME, usableModel } from './text';
 import type { Catalog, CheckId, CheckRun, Effort, Project } from './types';
 import { useTrusted } from './useTrusted';
 
@@ -46,7 +46,8 @@ export function ChecksView({ project }: { project: Project }) {
   const [picked, setPicked] = useState<ReadonlySet<CheckId>>(new Set());
   const [starting, setStarting] = useState(false);
   const trusted = useTrusted(project);
-  const options = { ...DEFAULTS, ...saved };
+  const info = useInfo().data;
+  const options = { ...DEFAULTS, ...saved, model: usableModel(saved.model ?? DEFAULTS.model, info) };
   const set = (changes: Partial<Options>) => setSaved({ ...options, ...changes });
 
   const runs = data?.runs ?? [];

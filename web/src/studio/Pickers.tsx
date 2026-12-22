@@ -6,8 +6,8 @@ import { tokens } from './format';
 import { tr } from './lang';
 import { Dialog, MenuItem, MenuLine, MenuList, MenuTitle, Popover, Segmented, Switch, buttons } from './parts';
 import { useQuery } from './query';
-import { EFFORTS, MODES, modelName, modelNote } from './text';
-import type { ChatState, Effort, Info, Mode, ModelInfo } from './types';
+import { EFFORTS, MODES, modelName, modelNote, type Engine } from './text';
+import type { ChatState, CodexInfo, Effort, Info, Mode, ModelInfo } from './types';
 
 export const useInfo = () => useQuery<Info>(urls.info);
 const NO_MODELS: ModelInfo[] = [];
@@ -61,12 +61,23 @@ export function ModePicker({ value, modes = CHAT_MODES, side = 'top', scope = tr
 }
 
 // ---- الموديل ومستوى التفكير ----
-export function ModelPicker({ model, effort, label = tr('الموديل', 'Model'), prefix, side = 'top', onModel, onEffort }: {
+// ليش Codex مو بالقائمة، وشنو يسوي المستخدم. فارغ: كلشي تمام
+export function codexHint(codex?: CodexInfo): string {
+  switch (codex?.state) {
+    case 'missing': return tr('حتى تستخدم Codex، نصّب Codex CLI على هذا الجهاز وسجّل دخولك بيه.', 'To use Codex, install the Codex CLI on this computer and sign in to it.');
+    case 'login': return tr('Codex منصّب بس مو مسجّل دخول. افتح الترمينال واكتب codex login.', "Codex is installed but isn't signed in. Open a terminal and run codex login.");
+    case 'error': return tr(`Codex ما اشتغل: ${codex.error}`, `Codex didn't start: ${codex.error}`);
+    default: return '';
+  }
+}
+
+export function ModelPicker({ model, effort, label = tr('الموديل', 'Model'), prefix, side = 'top', engine, onModel, onEffort }: {
   model: string;
   effort?: Effort | null; // undefined: بدون اختيار مستوى
   label?: string;
   prefix?: string; // يبين قبل اسم الموديل
   side?: 'top' | 'bottom';
+  engine?: Engine; // الجلسة بدت بهذا المحرك، فما تنتقل لموديل من الثاني
   onModel: (model: string) => void;
   onEffort?: (effort: Effort | null) => void;
 }) {
@@ -74,8 +85,16 @@ export function ModelPicker({ model, effort, label = tr('الموديل', 'Model
   const models = info.data?.models ?? NO_MODELS;
   const current = models.find((m) => m.value === model);
   const [older, setOlder] = useState(false);
-  const shown = models.filter((m) => !m.older || older || m.value === model);
-  const hidden = models.length - shown.length;
+  const open = models.filter((m) => !engine || (m.engine ?? 'claude') === engine);
+  const shown = open.filter((m) => !m.older || older || m.value === model);
+  const hidden = open.length - shown.length;
+  const codex = shown.filter((m) => m.engine === 'codex');
+  const hint = engine ? '' : codexHint(info.data?.codex);
+  const item = (m: ModelInfo, close: () => void) => (
+    <MenuItem key={m.value} checked={m.value === model} note={m.value === 'default' ? <>{tr('هسه ', 'Currently ')}<bdi dir="ltr">{modelName('default', models)}</bdi>{tr('، ويتحدث لوحده', ', and it updates by itself')}</> : modelNote(m)} onClick={() => { close(); onModel(m.value); }}>
+      {m.value === 'default' ? tr('اللي ينصح بيه Claude', 'What Claude recommends') : <bdi dir="ltr">{m.name}</bdi>}
+    </MenuItem>
+  );
   return (
     <Popover
       side={side}
@@ -94,12 +113,11 @@ export function ModelPicker({ model, effort, label = tr('الموديل', 'Model
           <MenuTitle>{label}</MenuTitle>
           {info.error && !models.length && <p className="px-2.5 py-2 text-[13px] text-danger">{info.error.message}</p>}
           {info.loading && !models.length && <p className="px-2.5 py-2 text-[13px] text-ink-subtle">{tr('يجيب الموديلات المتاحة لحسابك…', 'Getting the models available to your account…')}</p>}
-          {shown.map((m) => (
-            <MenuItem key={m.value} checked={m.value === model} note={m.value === 'default' ? <>{tr('هسه ', 'Currently ')}<bdi dir="ltr">{modelName('default', models)}</bdi>{tr('، ويتحدث لوحده', ', and it updates by itself')}</> : modelNote(m)} onClick={() => { close(); onModel(m.value); }}>
-              {m.value === 'default' ? tr('اللي ينصح بيه Claude', 'What Claude recommends') : <bdi dir="ltr">{m.name}</bdi>}
-            </MenuItem>
-          ))}
+          {shown.map((m) => m.engine !== 'codex' && item(m, close))}
           {hidden > 0 && <MenuItem onClick={() => setOlder(true)}><span className="text-ink-subtle">{tr('موديلات أقدم (', 'Older models (')}{hidden})</span></MenuItem>}
+          {codex.length > 0 && <>{engine !== 'codex' && <MenuLine />}<MenuTitle>Codex</MenuTitle>{codex.map((m) => item(m, close))}</>}
+          {hint && <><MenuLine /><p dir="auto" className="px-2.5 py-1.5 text-xs leading-relaxed text-ink-subtle wrap-anywhere">{hint}</p></>}
+          {engine && <p className="px-2.5 py-1.5 text-xs leading-relaxed text-ink-subtle">{tr(`بدت وية ${engine === 'codex' ? 'Codex' : 'Claude'}، فتبقى وياه. للثاني ابدي وحدة جديدة.`, `This started with ${engine === 'codex' ? 'Codex' : 'Claude'} and stays with it. Start a new one to use the other.`)}</p>}
           {onEffort && effort !== undefined && current && current.efforts.length > 0 && (
             <>
               <MenuLine />
@@ -190,7 +208,7 @@ export function ContextMeter({ context, onCompact, busy }: { context: ChatState[
         <div className="space-y-3 p-4">
           <div>
             <p className="text-[13px] text-ink">{tr('ذاكرة المحادثة', 'Chat memory')}</p>
-            <p className="mt-0.5 text-xs text-ink-subtle">{tr('مستخدم ', 'Using ')}<bdi dir="ltr">{tokens(context.used)} / {tokens(context.max)}</bdi>{tr(' توكن. لما تمتلي، Claude يلخّص القديم ويكمل.', ' tokens. When it fills up, Claude summarizes the older part and continues.')}</p>
+            <p className="mt-0.5 text-xs text-ink-subtle">{tr('مستخدم ', 'Using ')}<bdi dir="ltr">{tokens(context.used)} / {tokens(context.max)}</bdi>{tr(' توكن. لما تمتلي، القديم يتلخّص والشغل يكمل.', ' tokens. When it fills up, the older part is summarized and the work continues.')}</p>
           </div>
           <ul className="space-y-1.5">
             {[...context.parts].sort((a, b) => b.tokens - a.tokens).map((p) => (

@@ -166,6 +166,7 @@ export interface OverBudget {
   cap: number;
   used: number;
   resetsAt?: number | null;
+  engine?: 'codex'; // حد Codex، وبدونه حد Claude
 }
 
 export interface ChatSettings {
@@ -453,6 +454,7 @@ export interface Member {
   name: string;
   role: string;
   kind?: string; // نوعه من قائمة الموظفين، أو custom
+  model?: string; // codex:… يعني يشتغل بـ Codex
   lead: boolean;
   current: string | null;
   error: string | null;
@@ -590,7 +592,8 @@ export interface ReportList {
 }
 
 // نوع جاهز، أو موظف يكتبه المستخدم
-export type StaffPick = string | { name: string; role: string };
+// موظف مختار: رقم نوع جاهز، أو نفسه بموديل يخصه، أو موظف كتبه المستخدم. بدون model: موديل الموظفين العام
+export type StaffPick = string | { id: string; model?: string } | { name: string; role: string; model?: string };
 
 export interface CheckRun {
   id: string; // رقم جلسته
@@ -734,6 +737,7 @@ export interface RunList {
   commands: RunCommand[];
   runs: RunInfo[];
   previews: Preview[];
+  previewOnly: boolean; // البرنامج بكونتينر: عنوان المشروع الأصلي ما ينفتح من المتصفح، بس المعاينة
 }
 
 // ---- الصرف ----
@@ -764,6 +768,15 @@ export interface ModelInfo {
   older: boolean;
   efforts: Effort[];
   auto: boolean;
+  engine?: 'codex'; // بدونه: Claude
+}
+
+// ربط Codex: off المستخدم ما فعّله، و missing مو منصّب، و login يحتاج تسجيل دخول. main: الموديل اللي ينصح بيه لهذا الحساب
+export interface CodexInfo {
+  state: 'off' | 'ready' | 'missing' | 'login' | 'error';
+  plan: string;
+  main: string | null;
+  error: string;
 }
 
 export interface Info {
@@ -771,12 +784,14 @@ export interface Info {
   commands: Command[];
   plan: string;
   limits: Limits | null;
+  codex?: CodexInfo;
 }
 
 export interface AppState {
   chats: ChatSummary[]; // الشغالة أو اللي تنتظر أو اللي خلصت وما انشافت، بكل المشاريع
   teams: TeamSummary[];
   limits: Limits | null;
+  codexLimits?: Limits | null;
 }
 
 // ---- عمليات قناة التحديث ----
@@ -795,7 +810,7 @@ export type AppOp =
   | { op: 'chat'; chat: ChatSummary }
   | { op: 'chats'; projectId: string }
   | { op: 'files' | 'issues' | 'checks' | 'runs' | 'usage' | 'copies' | 'skills' | 'reports'; projectId: string }
-  | { op: 'projects' | 'catalog' }
+  | { op: 'projects' | 'catalog' | 'info' }
   | { op: 'team'; team: TeamSummary }
   | { op: 'team_removed'; projectId: string; teamId: string }
-  | { op: 'limits'; limits: Limits | null };
+  | { op: 'limits'; engine?: 'claude' | 'codex'; limits: Limits | null };

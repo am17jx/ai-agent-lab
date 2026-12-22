@@ -20,7 +20,7 @@ import { chatActive, teamActive } from './reduce';
 import { chatRoute, formatRoute } from './route';
 import { System } from './System';
 import type { AppState, Project, ProjectList, Suggestion } from './types';
-import { UsageButton } from './Usage';
+import { CodexLink, UsageButton } from './Usage';
 
 const SUGGESTIONS = 5;
 const NOTE: Record<Glow, string> = { waiting: tr('ينتظر قرارك', 'Waiting for your decision'), running: tr('يشتغل', 'Working'), error: tr('وقف بخطأ', 'Stopped with an error'), done: tr('خلص', 'Finished'), idle: '' };
@@ -174,6 +174,7 @@ export function Projects() {
         </ul>
       )}
       {!data && (error ? <p role="alert" className="rounded-xl border border-danger/40 bg-danger/10 px-4 py-3 text-sm text-danger">{error.message}</p> : <div className="flex justify-center py-16"><Nucleus state="running" size={34} /></div>)}
+      {data && <section aria-label={tr('ربط Codex', 'Connect Codex')} className="max-w-[430px] rounded-[20px] surface p-2.5"><CodexLink /></section>}
       {data && <Suggestions list={data.suggestions} now={now} />}
 
       {picking && <FolderPicker onClose={() => setPicking(false)} />}

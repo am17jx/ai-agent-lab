@@ -1,0 +1,22 @@
+# التشغيل: اكتب PROJECTS_DIR بملف .env، وبعدها docker compose up --build. الشرح: قسم Docker بالـ README
+services:
+  app:
+    build: .
+    init: true # ينظف العمليات اللي تخلص من أوامر الـ Agent
+    # على جهازك بس: البرنامج ما بيه تسجيل دخول، فلا تشيل 127.0.0.1
+    ports:
+      - "127.0.0.1:${PORT:-3000}:${PORT:-3000}"
+      - "127.0.0.1:3900-3909:3900-3909" # المعاينات
+    environment:
+      PORT: ${PORT:-3000}
+      AGENT_LAB_PREVIEW_PORTS: 3900-3909
+    volumes:
+      - type: bind
+        source: ${PROJECTS_DIR:?Set PROJECTS_DIR in a .env file to the folder that holds your projects}
+        target: /home/node/projects
+      - home:/home/node
+      - speech:/app/speech/node_modules
+
+volumes:
+  home:
+  speech:

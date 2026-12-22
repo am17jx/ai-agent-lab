@@ -2,7 +2,7 @@
   "name": "ai-agent-lab",
   "version": "1.0.0",
   "private": true,
-  "description": "مساحة شغل محلية لمشاريعك وية Claude: Agents وفرق، وفحوصات، ومشاكل، وتشغيل، وصرف التوكن",
+  "description": "مساحة شغل محلية لمشاريعك وية Claude و Codex: Agents وفرق، وفحوصات، ومشاكل، وتشغيل، وصرف التوكن",
   "main": "server.js",
   "scripts": {
     "start": "node start.js",

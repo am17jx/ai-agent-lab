@@ -2,7 +2,7 @@
 
 **English** | [العربية](README.ar.md)
 
-A local workspace for working on your own projects with Claude. Open a folder, write what you want, and one agent or a whole team works on it in a separate copy. You review every change before it reaches your files.
+A local workspace for working on your own projects with Claude, and with OpenAI's Codex if you have it. Open a folder, write what you want, and one agent or a whole team works on it in a separate copy. You review every change before it reaches your files.
 
 ![The overview page of a project: open issues, last check, tokens used, ready-made tasks and the message box](docs/images/en-overview.png)
 
@@ -12,6 +12,7 @@ It runs on your machine and uses the Claude Code login you already have. There i
 
 - **Give a task to one agent.** It reads the code, edits files and runs commands, and asks you before each step unless you choose otherwise.
 - **Give a goal to a team.** A lead splits the work between up to 5 specialists, who work at the same time and message each other. You can write to any of them.
+- **Use Codex next to Claude.** Give a task to Codex, or put a Codex specialist in a team led by Claude, or the other way round.
 - **Review before merging.** Work happens in an isolated git copy. Read the diff, leave notes on lines, run the tests there, then merge only the files you want.
 - **Find problems.** Run checks for security, bugs, performance, tests and more. What they find, and errors from running your project, land in one list you can hand to an agent.
 - **Get written reports.** Threat model, architecture document, API reference and 12 others, with diagrams, written from your code. You can add your own kinds.
@@ -25,11 +26,14 @@ It runs on your machine and uses the Claude Code login you already have. There i
 
 ## Get started
 
-You need:
+There are two ways to run it: directly on your computer, as described here, or in a container, described under [Docker](#docker).
+
+To run it directly, you need:
 
 - [Node.js](https://nodejs.org) 22.12 or newer
 - [Claude Code](https://code.claude.com/docs), logged in: run `claude` in a terminal once, then `/login`
 - [Git](https://git-scm.com), for the separate copies and the review page
+- Optional: the [Codex CLI](https://developers.openai.com/codex/cli), logged in with `codex login`, if you want to turn on [Codex](#codex) too
 
 ```bash
 git clone https://github.com/am17jx/ai-agent-lab.git
@@ -45,18 +49,20 @@ The app opens in your browser at `http://localhost:3000`, or at the next free po
 
 The app starts in Arabic: press **EN** at the bottom of the side rail, or **English** on the projects page, to switch.
 
-It is developed and tried on Windows 11. The code has paths for macOS and Linux, but they have not been tried yet; if you run it there, an issue telling how it went is welcome.
+It is developed and tried on Windows 11, and has been run on macOS. Linux and the Docker setup have not been tried yet; if you use them, an issue telling how it went is welcome.
 
 ## Guide
 
 - [Working on a project](#working-on-a-project)
 - [Separate copies, review and merge](#separate-copies-review-and-merge)
 - [Teams](#teams)
+- [Codex](#codex)
 - [Sections of a project](#sections-of-a-project)
 - [Reports](#reports)
 - [Spending cap](#spending-cap)
 - [Voice input](#voice-input)
 - [Language](#language)
+- [Docker](#docker)
 - [Safety](#safety)
 - [Development](#development)
 
@@ -71,7 +77,7 @@ It is developed and tried on Windows 11. The code has paths for macOS and Linux,
 | Ask me | Reads freely, asks before every edit and every command |
 | Edit by itself | Edits the project's files, asks before commands |
 | Plan first | Writes a plan, and changes nothing until you approve it |
-| Automatic | Claude judges each step: safe ones run, risky ones stop |
+| Automatic | Each step is judged first: safe ones run, risky ones stop |
 | No questions | Runs everything without asking. Only for a project you have a copy of |
 
 When a task ends, a card shows every file the agent edited, with the added and removed lines. Files changed by a command are not in the card; **All changes** opens the full list. A team's summary has the same card for all its members.
@@ -100,7 +106,27 @@ Choose **Team**, write the goal, and choose who works on it. Either let the lead
 
 While a team works, a strip above it shows how many tokens it has used and how much of your 5-hour limit is gone. Click it to see who is using the most and how far each limit rose since the team started. Cached re-reads are listed separately because they cost much less.
 
-Each member is a full Claude session, so a team uses your Claude limits faster than a single agent.
+Each member is a full Claude or Codex session, so a team uses your limits faster than a single agent.
+
+## Codex
+
+Codex is off until you turn it on, and while it is off the app runs on Claude only and never looks for Codex. To use it, install the Codex CLI, log in with `codex login`, then switch on **Connect Codex** on the projects page or in the usage panel at the bottom of the side rail. The switch tells you if something is missing.
+
+Once connected, its models appear in every model menu, under **Codex**. The app uses the login of the CLI; you don't enter a key here. Turning the switch off closes Codex and sends your saved model choices back to Claude. Old Codex chats stay readable.
+
+- **A task:** pick a Codex model under the message box. Approvals, modes, notes, separate copies and review work the same way.
+- **A team:** pick a Codex model for the lead or for the members. When you choose the specialists yourself, press **Codex** to add one that runs on it, or give any specialist its own model. If the lead chooses the team, tell it in the goal that you want a Codex member.
+- **Checks and reports:** pick a Codex model at the top of their pages.
+
+What is different with Codex:
+
+- A chat stays with the engine it started with. To switch between Claude and Codex, start a new chat.
+- The button that puts files back as they were before a message works with Claude only. Use a separate copy and the review page instead.
+- Chats you started in the Codex terminal don't appear here.
+- Codex has its own limits, shown under Claude's. A percentage cap on a Codex chat follows the shortest limit of your Codex plan if it has no 5-hour one.
+- The skills page lists the skills of Claude only.
+
+The app talks to `codex app-server` and passes it the team and issue tools through a part of its protocol that OpenAI still marks as experimental, so a Codex update can break this. It was tried with Codex CLI 0.154.0.
 
 ## Sections of a project
 
@@ -152,13 +178,49 @@ The **EN** button at the bottom of the side rail, or **English** on the projects
 
 Things already written keep their language: session titles, saved reports, issues found earlier. Claude answers in the language you write to it in. The messages in the terminal window are always in English. This page uses the English names of buttons and sections.
 
+## Docker
+
+The app can also run in a container. You then need only Docker with Compose, and the agents see the one folder you share with them instead of your whole computer. This setup is new and has not been tried yet.
+
+1. Clone the repository, and in its folder create a file named `.env` with the folder that holds your projects:
+
+   ```bash
+   PROJECTS_DIR=/Users/you/code
+   ```
+
+2. Build the image and log in to Claude, once:
+
+   ```bash
+   docker compose build
+   docker compose run --rm app claude auth login
+   ```
+
+3. Start it, and open `http://localhost:3000`:
+
+   ```bash
+   docker compose up
+   ```
+
+Press **Open a folder**: your projects are in the `projects` folder. Ctrl+C stops the app. Set `PORT` in `.env` to use another port. After an update, run `docker compose up --build`.
+
+What is different in a container:
+
+- It has its own Claude login, settings and sessions. The ones on your computer don't appear in it.
+- The login, the sessions, the app's data and the separate copies live in a Docker volume. `docker compose down` keeps them. `docker compose down -v` deletes them, including changes you have not merged.
+- Your browser can't reach a project's own address, such as `http://localhost:5173`. Open it from the Run page with **Open and capture errors**. If an agent started the project, write its address under **Is your project running somewhere else?**. Up to 10 previews can be open together, on ports 3900 to 3909.
+- Codex is not in the image, so the container runs on Claude only.
+- Commands run on Linux. Packages installed on macOS or Windows may not work there, so a project's `node_modules` may need to be installed again.
+- The image has Node.js, Python, Git and a C compiler. Add anything else your projects need to the `Dockerfile`.
+- To commit from the review page, set your name first: `docker compose exec app git config --global user.name "Your Name"`, and the same for `user.email`.
+- On a Linux computer, the app writes files as user id 1000.
+
 ## Safety
 
-- The server listens on `127.0.0.1` only and refuses requests that come from other sites. It has no login, so any program or user on this computer can reach it while it runs.
+- The server listens on `127.0.0.1` only and refuses requests that come from other sites. In Docker, `compose.yaml` opens its ports on `127.0.0.1` only, so don't remove that address. It has no login, so any program or user on this computer can reach it while it runs.
 - Commands from the run page start when you press the button, with your own permissions and without another question.
 - A command that stops programs by name (`taskkill /IM`, `killall`, `pkill`) closes every copy on the computer, not only this project's. The approval card warns about the usual forms of it and doesn't offer "always". It is a warning, not a block: read commands before you allow them.
 - Some folders bring settings that run things by themselves: hooks, MCP servers, ready-made permissions, git programs. The app shows them and asks you before an agent starts there.
-- Usage counts against the limits of the Claude account that is logged in. If you give the app to other people, each of them should use an API key: Anthropic doesn't allow products built on the Agent SDK to offer claude.ai login unless it approved that beforehand.
+- Usage counts against the limits of the Claude account that is logged in, and of the Codex account for work done by Codex. If you give the app to other people, each of them should use an API key: Anthropic doesn't allow products built on the Agent SDK to offer claude.ai login unless it approved that beforehand.
 
 ## Development
 
@@ -174,7 +236,7 @@ npm test                         # server
 cd web && npm test               # interface
 ```
 
-The tests use a fake Claude, so they don't use your limits.
+The tests use a fake Claude and a fake Codex, so they don't use your limits.
 
 | Path | What is in it |
 | --- | --- |
@@ -191,4 +253,4 @@ Issues and pull requests are welcome, in Arabic or English. Before you send a ch
 
 Started from [safa-thaaer/ai-agent-lab](https://github.com/safa-thaaer/ai-agent-lab) and rebuilt from there; the original history is kept in this repository.
 
-[ISC](LICENSE). This is an independent project, not made by or affiliated with Anthropic. Claude and Claude Code are products of Anthropic, and using them is subject to its terms.
+[ISC](LICENSE). This is an independent project, not made by or affiliated with Anthropic or OpenAI. Claude and Claude Code are products of Anthropic, Codex is a product of OpenAI, and using them is subject to their terms.

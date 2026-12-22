@@ -12,12 +12,12 @@ import { LANG, tr } from './lang';
 import { useApp } from './live';
 import { Markdown } from './Markdown';
 import { ConfirmDialog, Dialog, IconButton, Nucleus, Segmented, Switch, attempt, buttons, textInput, toast, useNow } from './parts';
-import { ModelPicker } from './Pickers';
+import { ModelPicker, useInfo } from './Pickers';
 import { useQuery } from './query';
 import { formatRoute, go } from './route';
 import { Crumb, Heading, Problem, SectionPage, Waiting } from './Section';
 import { useStored } from './storage';
-import { CHECK_STATUS } from './text';
+import { CHECK_STATUS, usableModel } from './text';
 import type { Catalog, Effort, Project, Report, ReportDocument, ReportList, ReportRun, ReportType } from './types';
 import { useTrusted } from './useTrusted';
 
@@ -43,7 +43,8 @@ export function ReportsView({ project }: { project: Project }) {
   const [chosen, setChosen] = useState<ReportType | null>(null);
   const [editing, setEditing] = useState<ReportType | 'new' | null>(null);
   const trusted = useTrusted(project);
-  const options = { ...DEFAULTS, ...saved };
+  const info = useInfo().data;
+  const options = { ...DEFAULTS, ...saved, model: usableModel(saved.model ?? DEFAULTS.model, info) };
   const set = (changes: Partial<Options>) => setSaved({ ...saved, ...changes });
 
   const { groups = [], types = [] } = catalog.data?.reports ?? {};

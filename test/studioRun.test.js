@@ -182,3 +182,22 @@ test('الصرف: كل رد ينحسب مرة، وبيومه وموديله وم
   assert.equal((await ledger.report('p', { days: 7 })).total.input, 115);
   assert.equal((await ledger.report('p', { days: 90 })).total.input, 1015);
 });
+
+test('المعاينة بمنافذ محددة (كونتينر): تعبر المشغول، وتقول إذا خلصت، والتوقيف يرجّع المنفذ', async () => {
+  const w = make();
+  const app = http.createServer((req, res) => res.end('ok')).listen(0, '127.0.0.1');
+  const spare = http.createServer().listen(0, '127.0.0.1');
+  await Promise.all([once(app, 'listening'), once(spare, 'listening')]);
+  cleanups.push(() => app.close());
+  const [busy, free] = [app.address().port, spare.address().port];
+  spare.close();
+  await once(spare, 'close');
+  const previews = createPreviews({ issues: w.issues, hub: { publish() {} }, ports: [busy, free] });
+  cleanups.push(() => previews.closeAll());
+  const target = `http://localhost:${busy}/`;
+  assert.equal((await previews.start('p', target)).url, `http://localhost:${free}/`);
+  assert.equal((await get(`http://localhost:${free}/`)).text, 'ok');
+  await assert.rejects(previews.start('p', `http://127.0.0.1:${busy}/`), code('NOT_READY'));
+  await previews.stop('p', target);
+  assert.equal((await previews.start('p', `http://127.0.0.1:${busy}/`)).url, `http://localhost:${free}/`);
+});

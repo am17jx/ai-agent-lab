@@ -1,0 +1,12 @@
+# بس اللي تحتاجه النسخة. بياناتك (.agent-lab) و .env ما تنرسل أبدًا
+*
+!package.json
+!package-lock.json
+!server.js
+!lib
+!speech
+!web
+**/node_modules
+**/dist
+**/.env*
+**/*.tsbuildinfo
