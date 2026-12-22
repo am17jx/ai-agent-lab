@@ -9,14 +9,16 @@ import { useFiles } from './files';
 import { NOUNS, ago, count, fullTime } from './format';
 import { filterOf, followTo, inStatus, isOpen, issuesOf, kindsOf, type StatusFilter } from './issueList';
 import { tr } from './lang';
+import { useApp } from './live';
 import { Markdown } from './Markdown';
 import { Dialog, IconButton, Nucleus, PathText, Segmented, Switch, attempt, buttons, textInput, useNow } from './parts';
 import { useQuery } from './query';
-import { formatRoute } from './route';
+import { formatRoute, go } from './route';
 import { Blank, Problem, SectionPage, Waiting } from './Section';
 import { ISSUE_STATUS, KINDS, SEVERITIES, VERIFY_NAME, sourceText } from './text';
 import type { Catalog, Issue, IssueKind, IssueList, Project, Severity, Verified } from './types';
 import { MAX_FIX, useFix } from './useFix';
+import { useTrusted } from './useTrusted';
 
 const SEVERITY: Record<Severity, { icon: LucideIcon; color: string }> = {
   critical: { icon: OctagonAlert, color: 'text-danger' },
@@ -32,6 +34,7 @@ export function SeverityMark({ severity }: { severity: Severity }) {
 
 type Changes = Parameters<typeof api.updateIssue>[2];
 const STATUSES = [['open', tr('مفتوحة', 'Open')], ['resolved', tr('انحلت', 'Resolved')], ['ignored', tr('متروكة', 'Dismissed')]] as const;
+const checkingRoute = (pid: string, run: string) => ({ page: 'project', pid, section: 'checks', item: run }) as const;
 const chip = (on: boolean) => `flex items-center gap-1.5 rounded-full border px-3 py-1 text-[12.5px] transition-colors ${on ? 'border-cerulean bg-cerulean/20 text-white' : 'border-line-strong text-ink-subtle hover:border-line-bold hover:text-ink'}`;
 
 export function IssuesView({ project, item }: { project: Project; item?: string }) {
@@ -40,6 +43,8 @@ export function IssuesView({ project, item }: { project: Project; item?: string 
   const { data, error } = useQuery<IssueList>(urls.issues(pid));
   const catalog = useQuery<Catalog>(urls.catalog).data;
   const { fix, busy } = useFix(project);
+  const trusted = useTrusted(project);
+  const chats = useApp()?.chats;
   const list = data?.issues;
   const asked = list?.find((i) => String(i.id) === item);
   const [status, setStatus] = useState<StatusFilter>('open');
@@ -85,6 +90,11 @@ export function IssuesView({ project, item }: { project: Project; item?: string 
     return next;
   });
   const change = (id: number, changes: Changes) => attempt(api.updateIssue(pid, id, changes));
+  // التحقق محادثة، ونروح إلها مثل التصليح. مشكلة طلعت من أمر: ينعاد الأمر، ونتيجته تطلع هنا
+  const verify = async (id: number) => {
+    const issue = await trusted(() => api.verifyIssue(pid, id));
+    if (issue?.checking) go(checkingRoute(pid, issue.checking));
+  };
   const ignoreAll = async () => {
     await Promise.all(chosen.map((id) => change(id, { status: 'ignored' })));
     setPicked(new Set());
@@ -146,10 +156,12 @@ export function IssuesView({ project, item }: { project: Project; item?: string 
                 reveal={askedId === issue.id}
                 picked={picked.has(issue.id)}
                 busy={busy}
+                waiting={!!issue.checking && !!chats?.some((c) => c.id === issue.checking && c.waiting > 0)}
                 source={sourceText(issue.source, checkName)}
                 onToggle={() => setOpen(open === issue.id ? null : issue.id)}
                 onPick={(on) => choose([issue.id], on)}
                 onFix={() => fix([issue.id])}
+                onVerify={() => verify(issue.id)}
                 onChange={(changes) => change(issue.id, changes)}
                 onRemove={() => attempt(api.removeIssue(pid, issue.id))}
               />
@@ -171,7 +183,7 @@ export function IssuesView({ project, item }: { project: Project; item?: string 
   );
 }
 
-function Row({ pid, issue, now, open, reveal, picked, busy, source, onToggle, onPick, onFix, onChange, onRemove }: {
+function Row({ pid, issue, now, open, reveal, picked, busy, waiting, source, onToggle, onPick, onFix, onVerify, onChange, onRemove }: {
   pid: string;
   issue: Issue;
   now: number;
@@ -179,10 +191,12 @@ function Row({ pid, issue, now, open, reveal, picked, busy, source, onToggle, on
   reveal: boolean;
   picked: boolean;
   busy: boolean;
+  waiting: boolean; // محادثة التحقق واقفة تنتظر موافقة
   source: string;
   onToggle: () => void;
   onPick: (on: boolean) => void;
   onFix: () => void;
+  onVerify: () => void;
   onChange: (changes: Changes) => void;
   onRemove: () => void;
 }) {
@@ -195,7 +209,7 @@ function Row({ pid, issue, now, open, reveal, picked, busy, source, onToggle, on
     <li ref={row} className="border-t border-line first:border-t-0">
       <div className={`flex items-start gap-3 ps-4 transition-colors ${open ? 'bg-card' : 'hover:bg-raised/60'}`}>
         {issue.status === 'open' && <input type="checkbox" aria-label={tr(`حدد: ${issue.title}`, `Select: ${issue.title}`)} checked={picked} onChange={(e) => onPick(e.target.checked)} className="mt-4 size-4 shrink-0 accent-cerulean" />}
-        {(fixing || verifying) && <span className="mt-[15px]"><Nucleus state="running" size={17} /></span>}
+        {(fixing || verifying) && <span className="mt-[15px]"><Nucleus state={waiting ? 'waiting' : 'running'} size={17} /></span>}
         <button type="button" aria-expanded={open} aria-controls={body} onClick={onToggle} className="flex min-w-0 flex-1 items-start gap-3 py-3 pe-4 text-start">
           <span className="mt-1"><SeverityMark severity={issue.severity} /></span>
           <span className="min-w-0 flex-1">
@@ -206,7 +220,7 @@ function Row({ pid, issue, now, open, reveal, picked, busy, source, onToggle, on
               {issue.file && <bdi dir="ltr" className="max-w-full truncate font-mono text-[11.5px]">{issue.file}{issue.line ? `:${issue.line}` : ''}</bdi>}
               {issue.count > 1 && <span className="text-amber">{tr('تكررت ', 'Happened ')}{issue.count}{tr(' مرة', ' times')}</span>}
               {issue.reopened && isOpen(issue) && <span className="text-amber">{tr('رجعت بعد ما انحلت', 'Came back after it was resolved')}</span>}
-              {(fixing || verifying) && <span className="text-sky">{ISSUE_STATUS[issue.status]}</span>}
+              {(fixing || verifying) && <span className={waiting ? 'text-rose-light' : 'text-sky'}>{waiting ? tr('التحقق ينتظر موافقتك', 'Verification is waiting for your approval') : ISSUE_STATUS[issue.status]}</span>}
               {issue.verified && !verifying && <span className={issue.verified.ok ? 'text-sky' : 'text-amber'}>{issue.verified.ok ? tr('متأكدين منها', 'Confirmed') : tr('التصليح ما نجح بالتحقق', "The fix didn't pass verification")}</span>}
             </span>
           </span>
@@ -214,16 +228,18 @@ function Row({ pid, issue, now, open, reveal, picked, busy, source, onToggle, on
           <ChevronDown size={15} aria-hidden className={`mt-1 shrink-0 text-ink-subtle transition-transform ${open ? 'rotate-180' : ''}`} />
         </button>
       </div>
-      {open && <div id={body} className="space-y-4 border-t border-line bg-card px-4 pb-4 pt-3.5"><Details {...{ pid, issue, busy, onFix, onChange, onRemove }} /></div>}
+      {open && <div id={body} className="space-y-4 border-t border-line bg-card px-4 pb-4 pt-3.5"><Details {...{ pid, issue, busy, waiting, onFix, onVerify, onChange, onRemove }} /></div>}
     </li>
   );
 }
 
-function Details({ pid, issue, busy, onFix, onChange, onRemove }: {
+function Details({ pid, issue, busy, waiting, onFix, onVerify, onChange, onRemove }: {
   pid: string;
   issue: Issue;
   busy: boolean;
+  waiting: boolean;
   onFix: () => void;
+  onVerify: () => void;
   onChange: (changes: Changes) => void;
   onRemove: () => void;
 }) {
@@ -245,12 +261,13 @@ function Details({ pid, issue, busy, onFix, onChange, onRemove }: {
         <button type="button" onClick={() => files.open({ path: file, line: line ?? undefined })} className="flex max-w-full items-center gap-2 text-sky hover:text-sky-light"><PathText path={file} />{line && <span className="shrink-0 text-xs">{tr('سطر ', 'line ')}{line}</span>}</button>
       )}
       <div className="flex flex-wrap items-center gap-2">
+        {issue.checking && <a href={formatRoute(checkingRoute(pid, issue.checking))} className={waiting ? buttons.primary : `${buttons.outline} hover:bg-raised`}><BadgeCheck size={15} />{waiting ? tr(' افتح محادثة التحقق ووافق', ' Open the verification chat to approve') : tr(' محادثة التحقق', ' Verification chat')}</a>}
         {issue.status === 'open' && <button type="button" disabled={busy} onClick={onFix} className={buttons.primary}><Sparkles size={15} />{tr(' صلّحها', ' Fix')}</button>}
         {isOpen(issue) && <button type="button" onClick={() => onChange({ status: 'resolved' })} className={buttons.outline}><Check size={15} />{tr(' انحلت', ' Resolved')}</button>}
         {isOpen(issue) && <button type="button" onClick={() => onChange({ status: 'ignored' })} className={buttons.ghost}><EyeOff size={15} />{tr(' اتركها', ' Dismiss')}</button>}
         {!isOpen(issue) && <button type="button" onClick={() => onChange({ status: 'open' })} className={buttons.outline}><RotateCcw size={15} />{tr(' افتحها من جديد', ' Reopen')}</button>}
         {(issue.status === 'open' || (issue.status === 'resolved' && !issue.verified?.ok)) && (
-          <button type="button" title={issue.source.run ? tr('يعيد نفس الأمر اللي طلّعها', 'Runs the same command that exposed it') : tr('جلسة Claude صغيرة تقرا الكود بس وتحكم، وتصرف شوية توكنات', 'A small Claude session that only reads the code and gives a verdict. It uses a few tokens')} onClick={() => attempt(api.verifyIssue(pid, issue.id))} className={buttons.ghost}><BadgeCheck size={15} />{tr(' تأكد إنها انحلت', " Verify it's resolved")}</button>
+          <button type="button" title={issue.source.run ? tr('يعيد نفس الأمر اللي طلّعها', 'Runs the same command that exposed it') : tr('يفتح محادثة تقرا الكود بس وتحكم، وتصرف شوية توكنات', 'Opens a chat that only reads the code and gives a verdict. It uses a few tokens')} onClick={onVerify} className={buttons.ghost}><BadgeCheck size={15} />{tr(' تأكد إنها انحلت', " Verify it's resolved")}</button>
         )}
         {work && workLink && <a href={workLink} className={`${buttons.ghost} hover:bg-raised hover:text-ink`}>{work.type === 'team' ? tr('الفريق اللي اشتغل عليها', 'The team that worked on it') : tr('المحادثة اللي اشتغلت عليها', 'The chat that worked on it')}</a>}
         <span className="ms-auto flex items-center gap-1">
@@ -275,7 +292,7 @@ function VerifiedBox({ pid, result }: { pid: string; result: Verified }) {
       <p className={`mb-1 flex flex-wrap items-center gap-x-3 text-xs ${result.ok ? 'text-sky' : 'text-amber'}`}>
         <span className="flex items-center gap-1.5">{result.ok ? <BadgeCheck size={14} /> : <TriangleAlert size={14} />} {result.ok ? tr('تأكدنا من التصليح', 'The fix is verified') : tr('التحقق ما نجح، فبقت مفتوحة', "Verification didn't pass, so it stays open")}</span>
         {result.copy && <span className="text-ink-subtle">{tr('بالنسخة المعزولة', 'In the isolated copy')}</span>}
-        {href && <a href={href} className="text-ink-subtle hover:text-ink">{result.how === 'run' ? tr('السجل', 'Log') : tr('جلسة التحقق', 'Verification session')}</a>}
+        {href && <a href={href} className="text-ink-subtle hover:text-ink">{result.how === 'run' ? tr('السجل', 'Log') : tr('محادثة التحقق', 'Verification chat')}</a>}
       </p>
       {result.how === 'check' ? <Markdown text={result.text} className="text-[13px]" /> : <p dir={dirOf(result.text)} className="text-ink-muted wrap-anywhere">{result.text}</p>}
     </div>

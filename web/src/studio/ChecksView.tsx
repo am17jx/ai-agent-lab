@@ -188,13 +188,17 @@ function Past({ pid, run, name, now }: { pid: string; run: CheckRun; name: strin
 export function CheckSession({ project, id }: { project: Project; id: string }) {
   const pid = project.id;
   const run = useQuery<{ runs: CheckRun[] }>(urls.checks(pid)).data?.runs.find((r) => r.id === id);
+  const verify = run?.check === 'verify';
+  const issue = run?.issues?.length === 1 ? String(run.issues[0]) : undefined;
   const name = useQuery<Catalog>(urls.catalog).data?.checks.find((c) => c.id === run?.check)?.name;
   return (
     <ChatView
       project={project}
       cid={id}
       isNew={false}
-      title={<Crumb href={formatRoute({ page: 'project', pid, section: 'checks' })} parent={tr('الفحوصات', 'Checks')}>{name ?? (run?.check === 'verify' ? VERIFY_NAME : tr('فحص', 'Check'))}</Crumb>}
+      title={verify
+        ? <Crumb href={formatRoute({ page: 'project', pid, section: 'issues', item: issue })} parent={tr('المشاكل', 'Issues')}>{VERIFY_NAME}{issue && ` #${issue}`}</Crumb>
+        : <Crumb href={formatRoute({ page: 'project', pid, section: 'checks' })} parent={tr('الفحوصات', 'Checks')}>{name ?? tr('فحص', 'Check')}</Crumb>}
       hero={<p className="text-center text-sm text-ink-subtle">{run?.status === 'queued' ? tr('ينتظر دوره: فحصين يشتغلون بنفس الوقت، والباقي بعدهم.', 'Waiting its turn: two checks run at a time, and the rest follow.') : tr('ما بدا بعد.', "Hasn't started yet.")}</p>}
     />
   );

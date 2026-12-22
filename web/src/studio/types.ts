@@ -647,6 +647,7 @@ export interface Issue {
   resolvedAt: number | null;
   note: string; // شلون انحلت
   work: { type: 'chat' | 'team'; id: string } | null;
+  checking?: string | null; // رقم جلسة التحقق الشغالة هسه
   verified?: Verified | null;
 }
 

@@ -225,6 +225,40 @@ test('بدون تحقق: الإعداد مطفي، أو مشكلة ما وراه
   assert.equal((await s.issue(mine)).verified.text, 'لا');
 });
 
+test('التحقق بطلب المستخدم: جلسته معروفة من أول لحظة، وتبدي حتى لو غيرها واقفة تنتظر موافقته', async () => {
+  const s = await start();
+  const ids = ['أولى', 'ثانية', 'ثالثة'].map((title) => s.studio.issues.report(s.pid, { title }, { type: 'user' }).issue.id);
+  const open = [];
+  s.sdk.onMessage = (message, q) => { // كلها تبدي وتبقى واقفة
+    q.begin(message);
+    open.push(q);
+    assert.doesNotMatch(textOf(message), /كلام الـ Agent/, 'محد كتب ملاحظة');
+    said++;
+  };
+  let said = 0;
+  const asked = [];
+  for (const id of ids) asked.push((await s.p('POST', `/issues/${id}/verify`)).body);
+  await until(() => said === 3, 'الثلاثة بدن');
+  const { runs } = (await s.p('GET', '/checks')).body;
+  assert.deepEqual(asked.map((i) => i.checking), [...runs].reverse().map((r) => r.id));
+  assert.deepEqual(runs.map((r) => r.status), ['running', 'running', 'running']);
+  assert.equal((await s.p('POST', `/issues/${ids[0]}/verify`)).body.checking, asked[0].checking, 'ضغطة ثانية ما تفتح جلسة ثانية');
+
+  // فحص من القائمة يبقى ينتظر دوره
+  await s.p('POST', '/checks', { checks: ['bugs'] });
+  assert.equal((await s.p('GET', '/checks')).body.runs[0].status, 'queued');
+
+  const q = open.find((one) => one.options.sessionId === asked[2].checking);
+  await toolOf(q, 'verify', 'verdict')({ id: ids[2], fixed: true, reason: 'السبب راح' });
+  q.result({ result: 'خلص' });
+  const done = await until(async () => {
+    const now = await s.issue(ids[2]);
+    return now.verified && now;
+  }, 'الحكم');
+  assert.deepEqual([done.status, done.checking, done.verified.run], ['resolved', null, asked[2].checking]);
+  assert.equal((await s.p('PATCH', `/issues/${ids[0]}`, { status: 'ignored' })).body.checking, null);
+});
+
 test('المستخدم وقّف الشغل: ما تنفتح جلسة تحقق جديدة', async () => {
   const s = await start();
   const { id } = s.studio.issues.report(s.pid, { title: 'من فحص' }, { type: 'check', id: 'x', by: 'bugs' }).issue;

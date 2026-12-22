@@ -114,7 +114,7 @@ Each member is a full Claude session, so a team uses your Claude limits faster t
 | Skills | The skills Claude can use in this project: the project's, yours, the ones synced from claude.ai and those of plugins. Read one, use it in a task, turn it off for this project, or write a new one. Skills of plugins can't be turned off one by one |
 | Usage | Tokens per day, model, type of work, team role and session, including Claude Code sessions from the terminal in the same folder |
 
-When an agent says an issue is fixed, the app repeats what found it. An error from a command runs the same command again, without asking you. A finding from a check starts a small read-only Claude session, which uses some tokens. The issue closes only if this passes. Issues from other sources close directly, and **Verify it's resolved** checks one on request. A switch at the top of the issues page turns this off for the project.
+When an agent says an issue is fixed, the app repeats what found it. An error from a command runs the same command again, without asking you. A finding from a check starts a small read-only Claude session, which uses some tokens. The issue closes only if this passes. Issues from other sources close directly, and **Verify it's resolved** checks one on request: it opens a read-only chat that reads the code and gives a verdict, and you approve there if it needs files outside the project. A switch at the top of the issues page turns this off for the project.
 
 The run page can also open your project through a local preview that records browser errors and responses with status 500 or higher. The preview has its own address, so a login tied to a fixed address (Keycloak, Google) may refuse it: log in at the original address instead.
 
