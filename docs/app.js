@@ -1,13 +1,17 @@
 /* ==========================================================================
-   Agent Lab — Interactive Landing Page Logic
-   Bilingual (Arabic RTL / English LTR), Nawa state switcher, Real Showcase,
-   Team Orbit Simulator, Diff & Approval Sandbox, Reports Explorer & Quickstart.
+   Agent Lab — Upgraded Interactive Landing Page Logic
+   - Ambient starfield canvas, scroll progress, active nav spy, card spotlight
+   - Interactive Hero mini-composer & live approval flow with Nawa reactions
+   - Responsive Team Orbit Simulator with live Spending Cap pause/continue
+   - Offline Voice Dictation waveform simulator
+   - Isolated Diff & Permission Modes sandbox, 15 Reports Explorer, Quickstart
    ========================================================================== */
 
 (() => {
   'use strict';
 
   const STORAGE_LANG_KEY = 'agent-lab-landing-lang';
+  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let lang = localStorage.getItem(STORAGE_LANG_KEY) === 'en' ? 'en' : 'ar';
 
   /* ------------------------------------------------------------------------
@@ -35,12 +39,19 @@
       factTeam: 'من Agent واحد إلى فريق متخصصين متعاون',
       factReports: 'تقارير معمارية وأمنية بمخططات Mermaid',
 
-      nawaInteractiveLabel: 'جرّب حالات «نواة» الحقيقية',
+      nawaInteractiveLabel: 'جرّب «نواة» والموافقة المباشرة',
       stateIdle: 'جاهزة',
       stateThinking: 'تشتغل',
       stateWaiting: 'تنتظر موافقتك',
       stateDone: 'خلّصت',
       stateError: 'خطأ',
+      chipCoupons: '+ أضف كوبونات خصم',
+      chipTests: 'شغّل وأصلح الاختبارات',
+      chipSecurity: '/فحص الأمان',
+      heroInputPlaceholder: 'جرّب تكتب مهمة لـ نواة واضغط Enter...',
+      approvalTitle: 'طلب موافقة قبل التنفيذ',
+      approveBtn: 'موافقة وتنفيذ',
+      rejectBtn: 'رفض',
 
       showcaseLabel: '01 / الواجهة الحقيقية',
       showcaseTitle: 'كل أقسام مشروعك في مساحة واحدة، بالعربية والإنكليزية',
@@ -54,11 +65,13 @@
 
       teamsLabel: '02 / محاكي مدار الفريق التفاعلي',
       teamsTitle: 'شكّل فريقك من Claude و Codex وشاهدهم يعملون معاً',
-      teamsDesc: 'القائد يدرس المشروع ويوزّع المهام على ما يصل إلى 5 متخصصين يعملون بالتوازي ويتراسلون مباشرة. يمكنك خلط Claude مع Codex في نفس الفريق ومراقبة سقف الصرف لحظياً.',
+      teamsDesc: 'القائد يدرس المشروع ويوزّع المهام على ما يصل إلى 5 متخصصين يعملون بالتوازي ويتراسلون مباشرة. جرّب ضبط سقف الصرف أدناه وشاهد الفريق يتوقف بانتظارك عند الوصول إليه.',
       orbitLeadTitle: 'القائد',
+      capSliderLabel: 'سقف الصرف التفاعلي:',
+      capContinueBtn: 'استمر (+30K)',
       spendTokens: 'التوكنز المستهلكة',
       spendCached: 'قراءات من الكاش',
-      spendCap: 'سقف الصرف (50K)',
+      spendCap: 'نسبة السقف',
       goalSelectTitle: '1. اختر هدفاً للفريق',
       goalCoupons: 'أضف كوبونات خصم مع اختبارات',
       goalSecurity: 'افحص الثغرات الأمنية وأصلحها',
@@ -66,6 +79,7 @@
       specSelectTitle: '2. اختر المتخصصين ومحرك كل عضو (اضغط Claude / Codex للتبديل)',
       runSimBtn: 'شغّل المحاكاة',
       runningSimBtn: 'الفريق يعمل...',
+      pausedSimBtn: 'متوقف عند السقف',
       resetSimBtn: 'إعادة ضبط',
 
       reviewLabel: '03 / نسخة معزولة + تحكّم كامل',
@@ -97,6 +111,9 @@
       p2Desc: 'فحوصات للأمان والأخطاء والتصميم والأداء والاختبارات والمكتبات، مع التقاط أخطاء التشغيل والمتصفح. وعندما يقول الـ Agent أنه أصلح المشكلة، يعيد البرنامج الفحص قبل إغلاقها.',
       p3Title: 'تكلّم بدل الكتابة، بالعربية والإنكليزية محلياً',
       p3Desc: 'يعمل نموذج Whisper large-v3-turbo محلياً على جهازك بدعم WebGPU. صوتك لا يغادر حاسوبك أبداً — تتحدث، يظهر النص في المربع، وتراجعه قبل الإرسال.',
+      voiceDemoBtn: 'جرّب الإملاء الصوتي',
+      voiceListeningBtn: 'يستمع محلياً...',
+      voiceIdleHint: 'اضغط لتجربة محاكاة تحويل الصوت إلى نص محلياً...',
       p4Title: 'سقف صرف وحماية محلية على 127.0.0.1',
       p4Desc: 'ضع حداً للتوكنز أو نسبة من سقف الـ 5 ساعات يتوقف عنده العمل وينتظر موافقتك. السيرفر يستمع على جهازك فقط، ويحذرك قبل فتح أي مجلد فيه hooks أو MCP تلقائية.',
 
@@ -145,12 +162,19 @@
       factTeam: 'From one agent to a 5-specialist coordinated team',
       factReports: 'Architecture & security reports with Mermaid diagrams',
 
-      nawaInteractiveLabel: 'Try live "Nawa" core states',
+      nawaInteractiveLabel: 'Try live "Nawa" & approval flow',
       stateIdle: 'Ready',
       stateThinking: 'Working',
       stateWaiting: 'Needs approval',
       stateDone: 'Finished',
       stateError: 'Error',
+      chipCoupons: '+ Add discount coupons',
+      chipTests: 'Run & fix failing tests',
+      chipSecurity: '/security-check',
+      heroInputPlaceholder: 'Type a sample task for Nawa and press Enter...',
+      approvalTitle: 'Approval required before running',
+      approveBtn: 'Approve & run',
+      rejectBtn: 'Reject',
 
       showcaseLabel: '01 / REAL INTERFACE',
       showcaseTitle: 'Every section of your project, natively in Arabic & English',
@@ -164,11 +188,13 @@
 
       teamsLabel: '02 / INTERACTIVE TEAM ORBIT',
       teamsTitle: 'Assemble a Claude + Codex team and watch them collaborate',
-      teamsDesc: 'The Lead studies your codebase and delegates to up to 5 specialists working in parallel and messaging each other. Mix Claude and Codex freely and track spending caps live.',
+      teamsDesc: 'The Lead studies your codebase and delegates to up to 5 specialists working in parallel and messaging each other. Drag the spending cap slider below to watch the team pause cleanly at your limit.',
       orbitLeadTitle: 'Lead',
+      capSliderLabel: 'Interactive spending cap:',
+      capContinueBtn: 'Continue (+30K)',
       spendTokens: 'Tokens used',
       spendCached: 'Cached re-reads',
-      spendCap: 'Spending cap (50K)',
+      spendCap: 'Cap usage',
       goalSelectTitle: '1. Choose a sample goal',
       goalCoupons: 'Add discount coupons with tests',
       goalSecurity: 'Audit & fix security issues',
@@ -176,6 +202,7 @@
       specSelectTitle: '2. Pick specialists & toggle each engine (Claude / Codex)',
       runSimBtn: 'Run Simulation',
       runningSimBtn: 'Team working...',
+      pausedSimBtn: 'Paused at cap',
       resetSimBtn: 'Reset',
 
       reviewLabel: '03 / ISOLATED COPIES + FULL CONTROL',
@@ -207,6 +234,9 @@
       p2Desc: 'Security, bugs, design, performance, tests, dependencies, and maintainability checks plus live runtime & browser error capture. Agent Lab re-verifies fixes before closing an issue.',
       p3Title: 'Offline speech-to-text in Arabic & English',
       p3Desc: 'Whisper large-v3-turbo runs locally on your machine via WebGPU. Your voice never leaves your computer — dictate, review the transcription, and send when ready.',
+      voiceDemoBtn: 'Try Voice Demo',
+      voiceListeningBtn: 'Listening locally...',
+      voiceIdleHint: 'Click to preview offline Whisper transcription...',
       p4Title: 'Spending caps & localhost-only safety',
       p4Desc: 'Set a token cap or a percentage of your 5-hour window that pauses work until you approve continuing. Binds strictly to 127.0.0.1 and warns before opening repos with auto-run hooks or MCP servers.',
 
@@ -239,15 +269,113 @@
   const t = (key) => (I18N[lang] && I18N[lang][key]) || I18N.ar[key] || key;
 
   /* ------------------------------------------------------------------------
-     2. Hero Nawa Core 5-State Controller + Astrolabe Mouse Parallax
+     2. Ambient Starfield Canvas + Scroll Progress + Active Nav + Spotlight
+     ------------------------------------------------------------------------ */
+  const starCanvas = document.getElementById('starfield-canvas');
+  if (starCanvas && !prefersReducedMotion) {
+    const ctx = starCanvas.getContext('2d');
+    let stars = [];
+    let rafId = 0;
+
+    const resizeStars = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      starCanvas.width = Math.floor(w * dpr);
+      starCanvas.height = Math.floor(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const count = Math.min(72, Math.max(28, Math.floor((w * h) / 22000)));
+      stars = Array.from({ length: count }, (_, i) => ({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        r: Math.random() * 1.25 + 0.4,
+        base: Math.random() * 0.45 + 0.18,
+        speed: Math.random() * 0.0014 + 0.0005,
+        phase: Math.random() * Math.PI * 2,
+        tint: i % 9 === 0 ? '255, 163, 200' : i % 3 === 0 ? '149, 223, 247' : '233, 240, 245',
+      }));
+    };
+
+    const drawStars = (now) => {
+      ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+      for (const s of stars) {
+        const alpha = s.base + Math.sin(now * s.speed + s.phase) * 0.22;
+        ctx.fillStyle = `rgba(${s.tint}, ${Math.max(0.06, alpha).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      rafId = requestAnimationFrame(drawStars);
+    };
+
+    resizeStars();
+    rafId = requestAnimationFrame(drawStars);
+    window.addEventListener('resize', resizeStars, { passive: true });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) cancelAnimationFrame(rafId);
+      else rafId = requestAnimationFrame(drawStars);
+    });
+  }
+
+  // Scroll progress bar & active navbar link spy
+  const scrollBar = document.getElementById('scroll-progress');
+  const navTargets = ['showcase', 'teams', 'review', 'reports', 'quickstart'];
+  const navLinksAll = document.querySelectorAll('[data-nav-target]');
+
+  const onScroll = () => {
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    const pct = max > 0 ? Math.min(100, (window.scrollY / max) * 100) : 0;
+    if (scrollBar) scrollBar.style.width = `${pct}%`;
+
+    let current = '';
+    const offset = window.scrollY + 150;
+    for (const id of navTargets) {
+      const el = document.getElementById(id);
+      if (el && el.offsetTop <= offset) current = id;
+    }
+    navLinksAll.forEach((a) => a.classList.toggle('is-current', a.dataset.navTarget === current));
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+
+  // Interactive cursor spotlight on .surface cards (desktop pointer devices)
+  if (!prefersReducedMotion && window.matchMedia('(pointer: fine)').matches) {
+    document.querySelectorAll('.surface').forEach((card) => {
+      card.addEventListener('pointermove', (e) => {
+        const rect = card.getBoundingClientRect();
+        card.style.setProperty('--mx', `${e.clientX - rect.left}px`);
+        card.style.setProperty('--my', `${e.clientY - rect.top}px`);
+      });
+    });
+  }
+
+  // Subtle counter animation on Hero facts
+  if (!prefersReducedMotion) {
+    document.querySelectorAll('[data-count-to]').forEach((el) => {
+      const target = Number(el.dataset.countTo);
+      const suffix = el.dataset.countSuffix || '';
+      const start = performance.now();
+      const duration = 900;
+      const tick = (now) => {
+        const p = Math.min(1, (now - start) / duration);
+        const eased = 1 - Math.pow(1 - p, 3);
+        el.textContent = `${Math.round(target * eased)}${suffix}`;
+        if (p < 1) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+  }
+
+  /* ------------------------------------------------------------------------
+     3. Hero Nawa Core 5-State Controller + Live Mini-Composer & Approval
      ------------------------------------------------------------------------ */
   const NAWA_STATES = {
     idle: {
       dur: 4.2,
       chip: { ar: 'نواة جاهزة', en: 'Nawa ready' },
       caption: {
-        ar: 'تنتظر مهمتك القادمة — اكتب طلبك، أرفق ملفات بـ @، أو اضغط المايكروفون وتكلّم.',
-        en: 'Standing by for your next task — type a goal, mention files with @, or dictate with offline voice.',
+        ar: 'تنتظر مهمتك القادمة — اكتب طلبك بالأسفل أو اختر مهمة سريعة لتجربة دورة الموافقة.',
+        en: 'Standing by for your next task — type a prompt below or click a quick chip to test the live approval flow.',
       },
     },
     thinking: {
@@ -285,18 +413,23 @@
   };
 
   let currentBotState = 'thinking';
+  let heroFlowTimer = null;
   const heroBot = document.getElementById('hero-nawa-bot');
   const nawaChip = document.getElementById('nawa-status-chip');
   const nawaCaption = document.getElementById('nawa-caption');
   const stateBtns = document.querySelectorAll('.state-btn[data-bot-state]');
+  const heroPromptInput = document.getElementById('hero-prompt-input');
+  const heroPromptSend = document.getElementById('hero-prompt-send');
+  const heroApprovalBox = document.getElementById('hero-approval-box');
+  const heroApprovalCmd = document.getElementById('hero-approval-cmd');
 
-  function setHeroBotState(state) {
+  function setHeroBotState(state, customCaption = null) {
     currentBotState = state;
     const info = NAWA_STATES[state] || NAWA_STATES.idle;
     heroBot.setAttribute('class', `agent-bot agent-bot--${state}`);
     nawaChip.dataset.state = state;
     nawaChip.textContent = info.chip[lang];
-    nawaCaption.textContent = info.caption[lang];
+    nawaCaption.textContent = customCaption || info.caption[lang];
 
     stateBtns.forEach((btn) => {
       const active = btn.dataset.botState === state;
@@ -316,18 +449,112 @@
   }
 
   stateBtns.forEach((btn) => {
-    btn.addEventListener('click', () => setHeroBotState(btn.dataset.botState));
+    btn.addEventListener('click', () => {
+      clearTimeout(heroFlowTimer);
+      heroApprovalBox.classList.remove('is-open');
+      setHeroBotState(btn.dataset.botState);
+    });
+  });
+
+  const QUICK_PROMPTS = {
+    coupons: {
+      ar: 'أضف كوبونات خصم SAVE10 و FREESHIP مع اختبارات',
+      en: 'Add SAVE10 & FREESHIP discount coupons with tests',
+      cmd: '$ edit src/coupons.js && npm test -- test/coupons.test.js',
+    },
+    tests: {
+      ar: 'شغّل الاختبارات وأصلح أي فشل في النسخة المعزولة',
+      en: 'Run tests and fix any failing cases in isolated copy',
+      cmd: '$ npm test -- --reporter=spec',
+    },
+    security: {
+      ar: '/فحص الأمان على نقاط POST /orders',
+      en: '/security-check on POST /orders endpoints',
+      cmd: '$ read-only audit: OWASP + input validation scan',
+    },
+  };
+
+  function runHeroPromptDemo(text, cmdPreview) {
+    clearTimeout(heroFlowTimer);
+    heroApprovalBox.classList.remove('is-open');
+    setHeroBotState(
+      'thinking',
+      lang === 'ar'
+        ? `تدرس الطلب: «${text}» وتجهّز الخطوات في نسخة معزولة...`
+        : `Analyzing "${text}" and preparing steps in an isolated copy...`
+    );
+    heroFlowTimer = setTimeout(() => {
+      heroApprovalCmd.textContent = cmdPreview || `$ apply edits for "${text.slice(0, 34)}" && npm test`;
+      heroApprovalBox.classList.add('is-open');
+      setHeroBotState(
+        'waiting',
+        lang === 'ar'
+          ? 'نواة جهّزت الأمر وتنتظر موافقتك قبل التشغيل — جرّب «موافقة وتنفيذ»!'
+          : 'Nawa prepared the step and paused for your approval — try "Approve & run"!'
+      );
+    }, 900);
+  }
+
+  document.querySelectorAll('[data-quick-prompt]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const p = QUICK_PROMPTS[btn.dataset.quickPrompt];
+      if (!p) return;
+      heroPromptInput.value = p[lang];
+      runHeroPromptDemo(p[lang], p.cmd);
+    });
+  });
+
+  const submitHeroInput = () => {
+    const val = heroPromptInput.value.trim();
+    if (!val) {
+      const p = QUICK_PROMPTS.coupons;
+      heroPromptInput.value = p[lang];
+      runHeroPromptDemo(p[lang], p.cmd);
+      return;
+    }
+    runHeroPromptDemo(val);
+  };
+
+  heroPromptSend.addEventListener('click', submitHeroInput);
+  heroPromptInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') submitHeroInput();
+  });
+
+  document.getElementById('hero-approve-btn').addEventListener('click', () => {
+    heroApprovalBox.classList.remove('is-open');
+    setHeroBotState(
+      'thinking',
+      lang === 'ar' ? 'جاري التنفيذ وتشغيل الاختبارات داخل النسخة المعزولة...' : 'Executing approved command inside the isolated copy...'
+    );
+    heroFlowTimer = setTimeout(() => {
+      setHeroBotState(
+        'done',
+        lang === 'ar'
+          ? 'تم التنفيذ بنجاح! 9/9 اختبارات ناجحة والتغييرات جاهزة في صفحة المراجعة.'
+          : 'Done! 9/9 tests passed and the diff is waiting on your Review page.'
+      );
+    }, 750);
+  });
+
+  document.getElementById('hero-reject-btn').addEventListener('click', () => {
+    heroApprovalBox.classList.remove('is-open');
+    setHeroBotState(
+      'idle',
+      lang === 'ar'
+        ? 'تم رفض الخطوة بأمان — لم يتغيّر أي ملف في مشروعك.'
+        : 'Step rejected safely — zero files were changed in your project.'
+    );
   });
 
   // Gentle interactive parallax on hero astrolabe
   const heroStage = document.getElementById('hero-nawa-stage');
   const heroAstrolabe = document.getElementById('hero-astrolabe-wrap');
-  if (heroStage && heroAstrolabe && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (heroStage && heroAstrolabe && !prefersReducedMotion && window.matchMedia('(pointer: fine)').matches) {
     heroStage.addEventListener('pointermove', (e) => {
       const rect = heroStage.getBoundingClientRect();
       const dx = (e.clientX - rect.left) / rect.width - 0.5;
       const dy = (e.clientY - rect.top) / rect.height - 0.5;
-      heroAstrolabe.style.transform = `translate3d(${dx * 12}px, ${dy * 10}px, 0) rotate(${dx * 4}deg)`;
+      heroAstrolabe.style.transform = `translate3d(${dx * 10}px, ${dy * 8}px, 0) rotate(${dx * 3.5}deg)`;
     });
     heroStage.addEventListener('pointerleave', () => {
       heroAstrolabe.style.transform = 'translate3d(0, 0, 0) rotate(0deg)';
@@ -335,7 +562,7 @@
   }
 
   /* ------------------------------------------------------------------------
-     3. Real App Showcase + Lightbox
+     4. Real App Showcase + Lightbox
      ------------------------------------------------------------------------ */
   const SHOTS = {
     overview: {
@@ -426,11 +653,8 @@
     }
   }
 
-  showcaseTabs.forEach((btn) => {
-    btn.addEventListener('click', () => renderShowcase(btn.dataset.shot, true));
-  });
+  showcaseTabs.forEach((btn) => btn.addEventListener('click', () => renderShowcase(btn.dataset.shot, true)));
 
-  // Lightbox
   const lightbox = document.getElementById('lightbox');
   const lightboxImg = document.getElementById('lightbox-img');
   const lightboxCaption = document.getElementById('lightbox-caption');
@@ -453,19 +677,24 @@
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && lightbox.classList.contains('is-open')) closeLightbox(); });
 
   /* ------------------------------------------------------------------------
-     4. Interactive Team Orbit Simulator
+     5. Responsive Team Orbit Simulator + Interactive Spending Cap Pause
      ------------------------------------------------------------------------ */
   let leadEngine = 'claude';
   let activeGoal = 'coupons';
   let simRunning = false;
-  let simTimers = [];
+  let simPaused = false;
+  let simStepIdx = 0;
+  let simTokens = 0;
+  let simCached = 0;
+  let simCapLimit = 50000;
+  let simTimer = null;
 
   const SPECIALISTS = [
-    { id: 'backend', name: { ar: 'مطور الخادم', en: 'backend-dev' }, enabled: true, engine: 'claude', status: { ar: 'بانتظار المهمة', en: 'Ready' } },
-    { id: 'tests', name: { ar: 'مهندس اختبارات', en: 'qa-tests' }, enabled: true, engine: 'codex', status: { ar: 'بانتظار المهمة', en: 'Ready' } },
-    { id: 'security', name: { ar: 'مراجع أمان', en: 'security' }, enabled: true, engine: 'claude', status: { ar: 'بانتظار المهمة', en: 'Ready' } },
-    { id: 'frontend', name: { ar: 'مطور واجهة', en: 'frontend' }, enabled: false, engine: 'codex', status: { ar: 'بانتظار المهمة', en: 'Ready' } },
-    { id: 'docs', name: { ar: 'توثيق ومعمارية', en: 'docs-arch' }, enabled: false, engine: 'claude', status: { ar: 'بانتظار المهمة', en: 'Ready' } },
+    { id: 'backend', name: { ar: 'مطور الخادم', en: 'backend-dev' }, enabled: true, engine: 'claude', status: { ar: 'جاهز', en: 'Ready' } },
+    { id: 'tests', name: { ar: 'اختبارات', en: 'qa-tests' }, enabled: true, engine: 'codex', status: { ar: 'جاهز', en: 'Ready' } },
+    { id: 'security', name: { ar: 'أمان', en: 'security' }, enabled: true, engine: 'claude', status: { ar: 'جاهز', en: 'Ready' } },
+    { id: 'frontend', name: { ar: 'واجهة', en: 'frontend' }, enabled: false, engine: 'codex', status: { ar: 'جاهز', en: 'Ready' } },
+    { id: 'docs', name: { ar: 'توثيق', en: 'docs-arch' }, enabled: false, engine: 'claude', status: { ar: 'جاهز', en: 'Ready' } },
   ];
 
   const GOAL_SCRIPTS = {
@@ -532,12 +761,17 @@
   const simCachedEl = document.getElementById('sim-cached');
   const simCapPctEl = document.getElementById('sim-cap-pct');
   const simCapFillEl = document.getElementById('sim-cap-fill');
+  const capSliderEl = document.getElementById('sim-cap-slider');
+  const capSliderValEl = document.getElementById('sim-cap-slider-val');
+  const capPauseBanner = document.getElementById('cap-pause-banner');
+  const capPauseText = document.getElementById('cap-pause-text');
+  const capContinueBtn = document.getElementById('cap-continue-btn');
 
-  let satCoords = {}; // id -> { px, py, vx, vy }
+  let satCoords = {};
+  let lastWorkingIds = new Set();
+  let lastDoneIds = new Set();
 
-  function getActiveSpecs() {
-    return SPECIALISTS.filter((s) => s.enabled);
-  }
+  const getActiveSpecs = () => SPECIALISTS.filter((s) => s.enabled);
 
   function renderSpecialistControls() {
     specListEl.innerHTML = '';
@@ -552,11 +786,11 @@
       cb.type = 'checkbox';
       cb.checked = spec.enabled;
       cb.id = `spec-cb-${spec.id}`;
-      cb.disabled = simRunning || (spec.enabled && activeCount <= 1);
+      cb.disabled = simRunning || simPaused || (spec.enabled && activeCount <= 1);
       cb.addEventListener('change', () => {
         spec.enabled = cb.checked;
         renderSpecialistControls();
-        renderOrbitStage();
+        renderOrbitStage(lastWorkingIds, lastDoneIds);
       });
 
       const txt = document.createElement('span');
@@ -568,11 +802,11 @@
       engBtn.id = `spec-eng-${spec.id}`;
       engBtn.className = `engine-toggle-btn ${spec.engine === 'codex' ? 'is-codex' : ''}`;
       engBtn.textContent = spec.engine === 'codex' ? 'Codex' : 'Claude';
-      engBtn.disabled = simRunning;
+      engBtn.disabled = simRunning || simPaused;
       engBtn.addEventListener('click', () => {
         spec.engine = spec.engine === 'claude' ? 'codex' : 'claude';
         renderSpecialistControls();
-        renderOrbitStage();
+        renderOrbitStage(lastWorkingIds, lastDoneIds);
       });
 
       row.append(label, engBtn);
@@ -581,37 +815,38 @@
   }
 
   function renderOrbitStage(workingIds = new Set(), doneIds = new Set()) {
+    lastWorkingIds = workingIds;
+    lastDoneIds = doneIds;
     const active = getActiveSpecs();
     orbitSatellitesEl.innerHTML = '';
     orbitLinksGroup.innerHTML = '';
     satCoords = {};
 
+    const compact = orbitCanvasBox.clientWidth > 0 && orbitCanvasBox.clientWidth < 430;
     const cx = 250;
     const cy = 180;
-    const rx = 175;
-    const ry = 128;
+    const rx = compact ? 166 : 176;
+    const ry = compact ? 142 : 128;
 
     active.forEach((spec, idx) => {
       const angle = -Math.PI / 2 + (idx * 2 * Math.PI) / active.length;
       const vx = cx + rx * Math.cos(angle);
       const vy = cy + ry * Math.sin(angle);
-      const px = (vx / 500) * 100;
-      const py = (vy / 360) * 100;
+      // Clamp percentage softly inside box edges so cards never clip on narrow screens
+      const px = Math.min(82, Math.max(18, (vx / 500) * 100));
+      const py = Math.min(87, Math.max(13, (vy / 360) * 100));
       satCoords[spec.id] = { px, py, vx, vy };
 
-      // SVG dashed line from lead center to satellite
       const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
       line.setAttribute('x1', String(cx));
       line.setAttribute('y1', String(cy));
-      line.setAttribute('x2', vx.toFixed(1));
-      line.setAttribute('y2', vy.toFixed(1));
+      line.setAttribute('x2', (px * 5).toFixed(1));
+      line.setAttribute('y2', (py * 3.6).toFixed(1));
       line.setAttribute('class', `orbit-link ${workingIds.has(spec.id) ? 'is-active' : ''}`);
-      line.id = `orbit-link-${spec.id}`;
       orbitLinksGroup.appendChild(line);
 
-      // Satellite card
       const card = document.createElement('div');
-      card.className = `sat-card ${workingIds.has(spec.id) ? 'is-working' : ''} ${doneIds.has(spec.id) ? 'is-done' : ''}`;
+      card.className = `sat-card ${workingIds.has(spec.id) ? 'is-working' : ''} ${simPaused ? 'is-paused' : ''} ${doneIds.has(spec.id) ? 'is-done' : ''}`;
       card.style.left = `${px}%`;
       card.style.top = `${py}%`;
       card.id = `sat-card-${spec.id}`;
@@ -635,7 +870,10 @@
     });
   }
 
+  window.addEventListener('resize', () => renderOrbitStage(lastWorkingIds, lastDoneIds), { passive: true });
+
   function launchSignal(fromPos, toPos, isRose = false) {
+    if (prefersReducedMotion) return;
     const dot = document.createElement('div');
     dot.className = `signal-dot ${isRose ? 'is-rose' : ''}`;
     dot.style.left = `${fromPos.px}%`;
@@ -647,7 +885,7 @@
         { left: `${fromPos.px}%`, top: `${fromPos.py}%`, opacity: 0.95, transform: 'scale(0.8)' },
         { left: `${toPos.px}%`, top: `${toPos.py}%`, opacity: 1, transform: 'scale(1.15)' },
       ],
-      { duration: 680, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+      { duration: 650, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
     );
     anim.onfinish = () => dot.remove();
   }
@@ -666,44 +904,42 @@
     teamFeedEl.scrollTop = teamFeedEl.scrollHeight;
   }
 
-  function updateSpend(tokens, cached) {
-    simTokensEl.textContent = tokens.toLocaleString('en-US');
-    simCachedEl.textContent = cached.toLocaleString('en-US');
-    const pct = Math.min(100, Math.round((tokens / 50000) * 100));
+  function updateSpend() {
+    simTokensEl.textContent = simTokens.toLocaleString('en-US');
+    simCachedEl.textContent = simCached.toLocaleString('en-US');
+    const pct = Math.min(100, Math.round((simTokens / simCapLimit) * 100));
     simCapPctEl.textContent = `${pct}%`;
     simCapFillEl.style.width = `${pct}%`;
-    simCapFillEl.classList.toggle('is-warn', pct >= 60);
+    simCapFillEl.classList.toggle('is-warn', pct >= 65);
   }
 
   function resetTeamSim() {
-    simTimers.forEach(clearTimeout);
-    simTimers = [];
+    clearTimeout(simTimer);
     simRunning = false;
+    simPaused = false;
+    simStepIdx = 0;
+    simTokens = 0;
+    simCached = 0;
+    simCapLimit = Number(capSliderEl.value) * 1000;
+    capSliderValEl.textContent = `${capSliderEl.value}K`;
+    capPauseBanner.classList.remove('is-open');
     orbitLeadBot.setAttribute('class', 'agent-bot agent-bot--idle');
-    SPECIALISTS.forEach((s) => { s.status = { ar: 'بانتظار المهمة', en: 'Ready' }; });
-    updateSpend(0, 0);
+    SPECIALISTS.forEach((s) => { s.status = { ar: 'جاهز', en: 'Ready' }; });
+    updateSpend();
     runSimBtn.disabled = false;
     runSimBtn.textContent = t('runSimBtn');
     renderSpecialistControls();
-    renderOrbitStage();
+    renderOrbitStage(new Set(), new Set());
     teamFeedEl.innerHTML = '';
     appendFeed(
       lang === 'ar' ? 'النظام' : 'system',
       lang === 'ar'
-        ? 'اختر الأعضاء ومحركاتهم (Claude أو Codex) ثم اضغط «شغّل المحاكاة» لمشاهدة تواصل الفريق.'
-        : 'Pick specialists and their engines (Claude or Codex), then press "Run Simulation" to watch them collaborate.'
+        ? 'اختر الأعضاء ومحركاتهم وسقف الصرف (جرّب خفضه إلى 25K)، ثم اضغط «شغّل المحاكاة».'
+        : 'Pick specialists, engines, and a spending cap (try lowering it to 25K), then press "Run Simulation".'
     );
   }
 
-  function runTeamSim() {
-    if (simRunning) return;
-    resetTeamSim();
-    simRunning = true;
-    runSimBtn.disabled = true;
-    runSimBtn.textContent = t('runningSimBtn');
-    renderSpecialistControls();
-    orbitLeadBot.setAttribute('class', 'agent-bot agent-bot--thinking');
-
+  function runNextTeamStep() {
     const active = getActiveSpecs();
     const steps = GOAL_SCRIPTS[activeGoal][lang];
     const centerPos = { px: 50, py: 50 };
@@ -717,66 +953,110 @@
       return active[0];
     };
 
-    teamFeedEl.innerHTML = '';
-    let tokens = 0;
-    let cached = 0;
+    const step = steps[simStepIdx];
+    const isFinal = simStepIdx === steps.length - 1;
+    simTokens += 6600 + active.length * 900;
+    simCached += simStepIdx > 0 ? 4100 + simStepIdx * 1300 : 0;
+    updateSpend();
 
-    steps.forEach((step, idx) => {
-      const timer = setTimeout(() => {
-        const isFinal = idx === steps.length - 1;
-        tokens += 6400 + active.length * 950;
-        cached += idx > 0 ? 4100 + idx * 1400 : 0;
-        updateSpend(tokens, cached);
+    if (step.from === 'lead' && !isFinal) {
+      active.forEach((s) => {
+        workingIds.add(s.id);
+        s.status = { ar: 'يعمل...', en: 'Working...' };
+        if (satCoords[s.id]) launchSignal(centerPos, satCoords[s.id], true);
+      });
+      appendFeed(`${lang === 'ar' ? 'القائد' : 'Lead'} (${leadEngine === 'codex' ? 'Codex' : 'Claude'})`, step.text, 'is-lead');
+    } else if (isFinal) {
+      active.forEach((s) => {
+        doneIds.add(s.id);
+        s.status = { ar: 'أنهى ✓', en: 'Done ✓' };
+        if (satCoords[s.id]) launchSignal(satCoords[s.id], centerPos, false);
+      });
+      orbitLeadBot.setAttribute('class', 'agent-bot agent-bot--done');
+      appendFeed(`${lang === 'ar' ? 'القائد' : 'Lead'} (${leadEngine === 'codex' ? 'Codex' : 'Claude'})`, step.text, 'is-lead');
+      simRunning = false;
+      runSimBtn.disabled = false;
+      runSimBtn.textContent = t('runSimBtn');
+      renderSpecialistControls();
+      renderOrbitStage(workingIds, doneIds);
+      return;
+    } else {
+      const fromSpec = pickSpec(step.from);
+      const toPos = step.to === 'lead' ? centerPos : (satCoords[pickSpec(step.to).id] || centerPos);
+      const fromPos = satCoords[fromSpec.id] || centerPos;
+      active.forEach((s) => workingIds.add(s.id));
+      launchSignal(fromPos, toPos, fromSpec.engine === 'codex');
+      fromSpec.status = { ar: 'يُرسل...', en: 'Messaging...' };
+      appendFeed(
+        `${fromSpec.name[lang]} (${fromSpec.engine === 'codex' ? 'Codex' : 'Claude'})`,
+        step.text,
+        fromSpec.engine === 'codex' ? 'is-codex' : ''
+      );
+    }
 
-        if (step.from === 'lead' && !isFinal) {
-          active.forEach((s) => {
-            workingIds.add(s.id);
-            s.status = { ar: 'يعمل في النسخة...', en: 'Working in copy...' };
-            if (satCoords[s.id]) launchSignal(centerPos, satCoords[s.id], true);
-          });
-          appendFeed(
-            `${lang === 'ar' ? 'القائد' : 'Lead'} (${leadEngine === 'codex' ? 'Codex' : 'Claude'})`,
-            step.text,
-            'is-lead'
-          );
-        } else if (isFinal) {
-          workingIds.clear();
-          active.forEach((s) => {
-            doneIds.add(s.id);
-            s.status = { ar: 'أنهى المهمة ✓', en: 'Completed ✓' };
-            if (satCoords[s.id]) launchSignal(satCoords[s.id], centerPos, false);
-          });
-          orbitLeadBot.setAttribute('class', 'agent-bot agent-bot--done');
-          appendFeed(
-            `${lang === 'ar' ? 'القائد' : 'Lead'} (${leadEngine === 'codex' ? 'Codex' : 'Claude'})`,
-            step.text,
-            'is-lead'
-          );
-          simRunning = false;
-          runSimBtn.disabled = false;
-          runSimBtn.textContent = t('runSimBtn');
-          renderSpecialistControls();
-        } else {
-          const fromSpec = pickSpec(step.from);
-          const toPos = step.to === 'lead' ? centerPos : (satCoords[pickSpec(step.to).id] || centerPos);
-          const fromPos = satCoords[fromSpec.id] || centerPos;
-          launchSignal(fromPos, toPos, fromSpec.engine === 'codex');
-          fromSpec.status = { ar: 'يُرسل تحديثاً...', en: 'Sending update...' };
-          appendFeed(
-            `${fromSpec.name[lang]} (${fromSpec.engine === 'codex' ? 'Codex' : 'Claude'})`,
-            step.text,
-            fromSpec.engine === 'codex' ? 'is-codex' : ''
-          );
-        }
+    simStepIdx += 1;
 
-        renderOrbitStage(workingIds, doneIds);
-      }, idx * 1250 + 200);
-      simTimers.push(timer);
-    });
+    // Check Spending Cap — pause cleanly just like real Agent Lab!
+    if (!isFinal && simTokens >= simCapLimit) {
+      simRunning = false;
+      simPaused = true;
+      orbitLeadBot.setAttribute('class', 'agent-bot agent-bot--waiting');
+      active.forEach((s) => { s.status = { ar: 'متوقف (السقف)', en: 'Paused (cap)' }; });
+      runSimBtn.disabled = true;
+      runSimBtn.textContent = t('pausedSimBtn');
+      capPauseText.textContent =
+        lang === 'ar'
+          ? `وصل الفريق إلى سقف الصرف (${Math.round(simCapLimit / 1000)}K) وتوقف بانتظار موافقتك.`
+          : `Team reached your ${Math.round(simCapLimit / 1000)}K spending cap and paused for approval.`;
+      capPauseBanner.classList.add('is-open');
+      appendFeed(
+        lang === 'ar' ? 'سقف الصرف' : 'spending-cap',
+        lang === 'ar'
+          ? 'توقف الفريق تلقائياً عند السقف المحدد. اضغط «استمر (+30K)» لإكمال المهمة.'
+          : 'Team automatically paused at your cap. Click "Continue (+30K)" to resume.',
+        'is-lead'
+      );
+      renderOrbitStage(new Set(), new Set());
+      return;
+    }
+
+    renderOrbitStage(workingIds, doneIds);
+    simTimer = setTimeout(runNextTeamStep, 1200);
   }
 
+  function startTeamSim() {
+    if (simRunning || simPaused) return;
+    resetTeamSim();
+    simRunning = true;
+    runSimBtn.disabled = true;
+    runSimBtn.textContent = t('runningSimBtn');
+    orbitLeadBot.setAttribute('class', 'agent-bot agent-bot--thinking');
+    renderSpecialistControls();
+    teamFeedEl.innerHTML = '';
+    simTimer = setTimeout(runNextTeamStep, 220);
+  }
+
+  capContinueBtn.addEventListener('click', () => {
+    if (!simPaused) return;
+    simCapLimit += 30000;
+    capSliderValEl.textContent = `${Math.round(simCapLimit / 1000)}K`;
+    simPaused = false;
+    simRunning = true;
+    capPauseBanner.classList.remove('is-open');
+    orbitLeadBot.setAttribute('class', 'agent-bot agent-bot--thinking');
+    runSimBtn.textContent = t('runningSimBtn');
+    updateSpend();
+    simTimer = setTimeout(runNextTeamStep, 350);
+  });
+
+  capSliderEl.addEventListener('input', () => {
+    simCapLimit = Number(capSliderEl.value) * 1000;
+    capSliderValEl.textContent = `${capSliderEl.value}K`;
+    updateSpend();
+  });
+
   leadEngineBtn.addEventListener('click', () => {
-    if (simRunning) return;
+    if (simRunning || simPaused) return;
     leadEngine = leadEngine === 'claude' ? 'codex' : 'claude';
     leadEngineBtn.textContent = leadEngine === 'codex' ? 'Codex' : 'Claude';
     leadEngineBtn.className = `engine-tag ${leadEngine}`;
@@ -786,15 +1066,15 @@
     btn.addEventListener('click', () => {
       activeGoal = btn.dataset.goal;
       document.querySelectorAll('#goal-pills .goal-pill').forEach((p) => p.classList.toggle('is-active', p === btn));
-      if (!simRunning) resetTeamSim();
+      if (!simRunning && !simPaused) resetTeamSim();
     });
   });
 
-  runSimBtn.addEventListener('click', runTeamSim);
+  runSimBtn.addEventListener('click', startTeamSim);
   resetSimBtn.addEventListener('click', resetTeamSim);
 
   /* ------------------------------------------------------------------------
-     5. Five Permission Modes + Interactive Isolated Diff Review Sandbox
+     6. Five Permission Modes + Interactive Isolated Diff Review Sandbox
      ------------------------------------------------------------------------ */
   const MODES = [
     {
@@ -865,9 +1145,7 @@
       btn.setAttribute('role', 'radio');
       btn.setAttribute('aria-checked', String(m.id === activeModeId));
       btn.innerHTML = `
-        <div class="mode-card-head">
-          <span class="mode-card-title">${m.title[lang]}</span>
-        </div>
+        <div class="mode-card-head"><span class="mode-card-title">${m.title[lang]}</span></div>
         <p class="mode-card-desc">${m.desc[lang]}</p>
       `;
       btn.addEventListener('click', () => {
@@ -886,7 +1164,6 @@
     matCmds.className = cur.matrix.cmds.cls;
   }
 
-  // Diff Sandbox Data
   const DIFF_FILES = [
     {
       name: 'src/coupons.js',
@@ -937,7 +1214,7 @@
   let activeDiffIdx = 0;
   let editingLine = null;
   let isMerged = false;
-  const lineNotes = new Map(); // key: `${file}:${ln}` -> string
+  const lineNotes = new Map();
 
   const diffFilesEl = document.getElementById('diff-files');
   const diffBodyEl = document.getElementById('diff-body');
@@ -1034,7 +1311,7 @@
         const del = document.createElement('button');
         del.type = 'button';
         del.className = 'btn btn-ghost btn-sm';
-        del.style.height = '26px';
+        del.style.minHeight = '26px';
         del.style.padding = '0 9px';
         del.style.fontSize = '12px';
         del.textContent = '×';
@@ -1054,9 +1331,7 @@
 
   document.getElementById('diff-note-save').addEventListener('click', () => {
     const val = noteInputEl.value.trim();
-    if (editingLine && val) {
-      lineNotes.set(editingLine, val);
-    }
+    if (editingLine && val) lineNotes.set(editingLine, val);
     editingLine = null;
     noteEditorEl.style.display = 'none';
     renderDiff();
@@ -1073,20 +1348,17 @@
 
   sendNotesBtn.addEventListener('click', () => {
     if (lineNotes.size === 0) {
-      // Add a helpful sample note on line 2 to let users feel the interaction right away
-      const sampleKey = 'src/coupons.js:2';
       lineNotes.set(
-        sampleKey,
+        'src/coupons.js:2',
         lang === 'ar' ? 'اجعل الكود غير حساس لحالة الأحرف (toUpperCase)' : 'Normalize coupon code with .trim().toUpperCase()'
       );
       activeDiffIdx = 0;
       renderDiff();
     }
-    const count = lineNotes.size;
     showDiffFeedback(
       lang === 'ar'
-        ? `تم إرسال ${count} ملاحظة إلى الـ Agent في نفس النسخة المعزولة — قام بتحديث الكود وإعادة الاختبارات بنجاح.`
-        : `Sent ${count} review note(s) back to the agent in the same isolated copy — agent updated the code and re-ran tests.`,
+        ? `تم إرسال ${lineNotes.size} ملاحظة إلى الـ Agent في نفس النسخة المعزولة — قام بتحديث الكود وإعادة الاختبارات بنجاح.`
+        : `Sent ${lineNotes.size} review note(s) back to the agent in the same isolated copy — agent updated the code and re-ran tests.`,
       true
     );
   });
@@ -1116,7 +1388,7 @@
   });
 
   /* ------------------------------------------------------------------------
-     6. Interactive 15 Reports Explorer with Mermaid-Style SVG Previews
+     7. Interactive 15 Reports Explorer + Offline Voice Dictation Visualizer
      ------------------------------------------------------------------------ */
   const REPORT_GROUPS = [
     {
@@ -1292,8 +1564,48 @@
     reportDiagramEl.innerHTML = cur.svg;
   }
 
+  // Interactive Offline Voice Dictation Demo
+  const voiceBtn = document.getElementById('voice-demo-btn');
+  const voiceLabel = document.getElementById('voice-demo-label');
+  const voiceBars = document.getElementById('voice-bars');
+  const voiceTranscript = document.getElementById('voice-transcript');
+  let voiceInterval = null;
+
+  function stopVoiceDemo() {
+    clearInterval(voiceInterval);
+    voiceInterval = null;
+    voiceBtn.classList.remove('is-recording');
+    voiceBars.classList.remove('is-active');
+    voiceLabel.textContent = t('voiceDemoBtn');
+  }
+
+  voiceBtn.addEventListener('click', () => {
+    if (voiceInterval) {
+      stopVoiceDemo();
+      return;
+    }
+    const sample =
+      lang === 'ar'
+        ? '«شغّل فحص الأمان على مسار الطلبات واكتب لي تقرير STRIDE بالعربي مع مخطط»'
+        : '"Run a security check on the orders routes and write a STRIDE threat model with a diagram."';
+    const words = sample.split(' ');
+    let idx = 0;
+    voiceTranscript.textContent = '';
+    voiceBtn.classList.add('is-recording');
+    voiceBars.classList.add('is-active');
+    voiceLabel.textContent = t('voiceListeningBtn');
+
+    voiceInterval = setInterval(() => {
+      voiceTranscript.textContent = words.slice(0, idx + 1).join(' ');
+      idx += 1;
+      if (idx >= words.length) {
+        stopVoiceDemo();
+      }
+    }, 175);
+  });
+
   /* ------------------------------------------------------------------------
-     7. Quick Start Tabs & Copy-to-Clipboard
+     8. Quick Start Tabs & Copy-to-Clipboard
      ------------------------------------------------------------------------ */
   const INSTALL_SNIPPETS = {
     direct: {
@@ -1332,12 +1644,7 @@
     installNoteEl.textContent = t(item.noteKey);
   }
 
-  installTabs.forEach((b) => {
-    b.addEventListener('click', () => {
-      activeInstall = b.dataset.install;
-      renderInstall();
-    });
-  });
+  installTabs.forEach((b) => b.addEventListener('click', () => { activeInstall = b.dataset.install; renderInstall(); }));
 
   copyBtn.addEventListener('click', async () => {
     const raw = INSTALL_SNIPPETS[activeInstall].raw;
@@ -1360,7 +1667,7 @@
   });
 
   /* ------------------------------------------------------------------------
-     8. Language Switcher (Arabic RTL <-> English LTR)
+     9. Language Switcher (Arabic RTL <-> English LTR)
      ------------------------------------------------------------------------ */
   const langToggleBtn = document.getElementById('lang-toggle-btn');
   const langToggleLabel = document.getElementById('lang-toggle-label');
@@ -1378,19 +1685,18 @@
     });
 
     langToggleLabel.textContent = t('langSwitch');
+    heroPromptInput.placeholder = t('heroInputPlaceholder');
     diffFeedbackEl.className = 'diff-feedback';
+    stopVoiceDemo();
+    voiceTranscript.textContent = t('voiceIdleHint');
+    heroApprovalBox.classList.remove('is-open');
     setHeroBotState(currentBotState);
     renderShowcase(activeShot, false);
     renderModes();
     renderDiff();
     renderReports();
     renderInstall();
-    if (!simRunning) {
-      resetTeamSim();
-    } else {
-      renderSpecialistControls();
-      renderOrbitStage();
-    }
+    resetTeamSim();
   }
 
   langToggleBtn.addEventListener('click', () => {
@@ -1400,7 +1706,7 @@
   });
 
   /* ------------------------------------------------------------------------
-     9. Mobile Drawer & Scroll Reveal
+     10. Mobile Drawer & Scroll Reveal
      ------------------------------------------------------------------------ */
   const menuBtn = document.getElementById('mobile-menu-btn');
   const mobileDrawer = document.getElementById('mobile-drawer');
@@ -1426,13 +1732,12 @@
           }
         });
       },
-      { threshold: 0.12 }
+      { threshold: 0.08 }
     );
     reveals.forEach((el) => io.observe(el));
   } else {
     reveals.forEach((el) => el.classList.add('is-visible'));
   }
 
-  // Initial render
   applyLanguage();
 })();

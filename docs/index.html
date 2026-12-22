@@ -20,6 +20,9 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <div class="scroll-progress" id="scroll-progress" aria-hidden="true"></div>
+  <canvas id="starfield-canvas" aria-hidden="true"></canvas>
+
   <!-- Sticky Navigation -->
   <header class="site-header">
     <div class="container nav-inner">
@@ -43,12 +46,12 @@
         </div>
       </a>
 
-      <nav class="nav-links" aria-label="التنقل الرئيسي">
-        <a href="#showcase" data-i18n="navShowcase">الواجهة</a>
-        <a href="#teams" data-i18n="navTeams">مدار الفريق</a>
-        <a href="#review" data-i18n="navReview">المراجعة والنسخ</a>
-        <a href="#reports" data-i18n="navReports">التقارير والمزايا</a>
-        <a href="#quickstart" data-i18n="navStart">التشغيل</a>
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="#showcase" data-nav-target="showcase" data-i18n="navShowcase">الواجهة</a>
+        <a href="#teams" data-nav-target="teams" data-i18n="navTeams">مدار الفريق</a>
+        <a href="#review" data-nav-target="review" data-i18n="navReview">المراجعة والنسخ</a>
+        <a href="#reports" data-nav-target="reports" data-i18n="navReports">التقارير والمزايا</a>
+        <a href="#quickstart" data-nav-target="quickstart" data-i18n="navStart">التشغيل</a>
       </nav>
 
       <div class="nav-actions">
@@ -61,7 +64,7 @@
           </svg>
           <span>GitHub</span>
         </a>
-        <button type="button" class="menu-toggle" id="mobile-menu-btn" aria-expanded="false" aria-controls="mobile-drawer" aria-label="القائمة">
+        <button type="button" class="menu-toggle" id="mobile-menu-btn" aria-expanded="false" aria-controls="mobile-drawer" aria-label="Menu">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
             <line x1="4" y1="7" x2="20" y2="7" />
             <line x1="4" y1="12" x2="20" y2="12" />
@@ -72,16 +75,16 @@
     </div>
 
     <div class="mobile-drawer" id="mobile-drawer">
-      <a href="#showcase" data-i18n="navShowcase">الواجهة</a>
-      <a href="#teams" data-i18n="navTeams">مدار الفريق</a>
-      <a href="#review" data-i18n="navReview">المراجعة والنسخ</a>
-      <a href="#reports" data-i18n="navReports">التقارير والمزايا</a>
-      <a href="#quickstart" data-i18n="navStart">التشغيل</a>
+      <a href="#showcase" data-nav-target="showcase" data-i18n="navShowcase">الواجهة</a>
+      <a href="#teams" data-nav-target="teams" data-i18n="navTeams">مدار الفريق</a>
+      <a href="#review" data-nav-target="review" data-i18n="navReview">المراجعة والنسخ</a>
+      <a href="#reports" data-nav-target="reports" data-i18n="navReports">التقارير والمزايا</a>
+      <a href="#quickstart" data-nav-target="quickstart" data-i18n="navStart">التشغيل</a>
     </div>
   </header>
 
   <main id="top">
-    <!-- Hero Section -->
+    <!-- Hero Section (Full-viewport desktop + zero-overflow mobile) -->
     <section class="hero">
       <div class="container hero-grid">
         <div class="hero-copy">
@@ -98,7 +101,7 @@
 
           <div class="hero-facts">
             <div class="fact-item">
-              <strong>100%</strong>
+              <strong data-count-to="100" data-count-suffix="%">100%</strong>
               <span data-i18n="factLocal">محلي على جهازك بدون مفتاح API إضافي</span>
             </div>
             <div class="fact-item">
@@ -106,13 +109,13 @@
               <span data-i18n="factTeam">من Agent واحد إلى فريق متخصصين متعاون</span>
             </div>
             <div class="fact-item">
-              <strong>15+</strong>
+              <strong data-count-to="15" data-count-suffix="+">15+</strong>
               <span data-i18n="factReports">تقارير معمارية وأمنية بمخططات Mermaid</span>
             </div>
           </div>
         </div>
 
-        <!-- Interactive Astrolabe + Nawa Core Showcase -->
+        <!-- Interactive Astrolabe + Nawa Core + Live Mini Composer -->
         <div class="nawa-stage surface" id="hero-nawa-stage">
           <div class="stage-header">
             <span data-i18n="nawaInteractiveLabel">جرّب حالات «نواة» الحقيقية</span>
@@ -149,7 +152,7 @@
             </svg>
 
             <!-- Live Animated AgentBot "Nawa" -->
-            <svg id="hero-nawa-bot" class="agent-bot agent-bot--thinking" width="168" height="168" viewBox="0 0 120 120" role="img" aria-label="Agent Lab Nawa Core">
+            <svg id="hero-nawa-bot" class="agent-bot agent-bot--thinking" width="152" height="152" viewBox="0 0 120 120" role="img" aria-label="Agent Lab Nawa Core">
               <defs>
                 <radialGradient id="h-core" cx="38%" cy="32%" r="75%">
                   <stop offset="0%" style="stop-color: var(--core-1)" />
@@ -243,19 +246,47 @@
 
           <p class="stage-caption" id="nawa-caption">تقوم بقراءة الملفات وتعديلها في نسخة Git معزولة دون لمس مشروعك الأصلي.</p>
 
-          <div class="state-controls" role="group" aria-label="حالات نواة">
+          <div class="state-controls" role="group" aria-label="Nawa states">
             <button type="button" class="state-btn" id="state-btn-idle" data-bot-state="idle" data-i18n="stateIdle">جاهزة</button>
             <button type="button" class="state-btn is-active" id="state-btn-thinking" data-bot-state="thinking" data-i18n="stateThinking">تشتغل</button>
             <button type="button" class="state-btn" id="state-btn-waiting" data-bot-state="waiting" data-i18n="stateWaiting">تنتظر موافقتك</button>
             <button type="button" class="state-btn" id="state-btn-done" data-bot-state="done" data-i18n="stateDone">خلّصت</button>
             <button type="button" class="state-btn" id="state-btn-error" data-bot-state="error" data-i18n="stateError">خطأ</button>
           </div>
+
+          <!-- Interactive Mini-Composer + Live Approval Card -->
+          <div class="hero-composer">
+            <div class="composer-chips">
+              <button type="button" class="prompt-chip" data-quick-prompt="coupons" data-i18n="chipCoupons">+ أضف كوبونات خصم</button>
+              <button type="button" class="prompt-chip" data-quick-prompt="tests" data-i18n="chipTests">شغّل وأصلح الاختبارات</button>
+              <button type="button" class="prompt-chip" data-quick-prompt="security" data-i18n="chipSecurity">/فحص الأمان</button>
+            </div>
+            <div class="composer-input-row">
+              <input type="text" id="hero-prompt-input" placeholder="جرّب تكتب مهمة لـ نواة..." />
+              <button type="button" class="composer-send" id="hero-prompt-send" aria-label="Send task">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 19V5M5 12l7-7 7 7" />
+                </svg>
+              </button>
+            </div>
+            <div class="hero-approval-box" id="hero-approval-box">
+              <div class="approval-head">
+                <span data-i18n="approvalTitle">طلب موافقة قبل التنفيذ</span>
+                <span class="engine-tag claude">Isolated copy</span>
+              </div>
+              <div class="approval-cmd" id="hero-approval-cmd">$ npm test -- test/coupons.test.js</div>
+              <div class="approval-actions">
+                <button type="button" class="btn btn-primary btn-sm" id="hero-approve-btn" data-i18n="approveBtn">موافقة وتنفيذ</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="hero-reject-btn" data-i18n="rejectBtn">رفض</button>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </section>
 
     <!-- Real Interface Interactive Showcase -->
-    <section class="section" id="showcase">
+    <section class="section section-band" id="showcase">
       <div class="container">
         <div class="section-head reveal">
           <span class="section-label" data-i18n="showcaseLabel">01 / الواجهة الحقيقية</span>
@@ -263,7 +294,7 @@
           <p class="section-desc" data-i18n="showcaseDesc">تصفّح لقطات حقيقية من Agent Lab — بدّل اللغة من الأعلى وستتغيّر الواجهة واللقطات معها تلقائياً، واضغط على أي لقطة لتكبيرها.</p>
         </div>
 
-        <div class="showcase-tabs reveal" role="tablist" aria-label="لقطات الواجهة">
+        <div class="showcase-tabs reveal" role="tablist" aria-label="Interface views">
           <button type="button" class="tab-btn is-active" role="tab" aria-selected="true" id="tab-overview" data-shot="overview" data-i18n="shotOverview">نظرة عامة</button>
           <button type="button" class="tab-btn" role="tab" aria-selected="false" id="tab-team" data-shot="team" data-i18n="shotTeam">مدار الفريق</button>
           <button type="button" class="tab-btn" role="tab" aria-selected="false" id="tab-review" data-shot="review" data-i18n="shotReview">المراجعة والدمج</button>
@@ -296,13 +327,13 @@
       </div>
     </section>
 
-    <!-- Interactive Team Orbit Simulator -->
+    <!-- Interactive Team Orbit Simulator + Live Spending Cap Slider -->
     <section class="section" id="teams">
       <div class="container">
         <div class="section-head reveal">
           <span class="section-label" data-i18n="teamsLabel">02 / محاكي مدار الفريق التفاعلي</span>
           <h2 class="section-title" data-i18n="teamsTitle">شكّل فريقك من Claude و Codex وشاهدهم يعملون معاً</h2>
-          <p class="section-desc" data-i18n="teamsDesc">القائد يدرس المشروع ويوزّع المهام على ما يصل إلى 5 متخصصين يعملون بالتوازي ويتراسلون مباشرة. يمكنك خلط Claude مع Codex في نفس الفريق ومراقبة سقف الصرف لحظياً.</p>
+          <p class="section-desc" data-i18n="teamsDesc">القائد يدرس المشروع ويوزّع المهام على ما يصل إلى 5 متخصصين يعملون بالتوازي ويتراسلون مباشرة. جرّب ضبط سقف الصرف أدناه وشاهد الفريق يتوقف بانتظارك عند الوصول إليه.</p>
         </div>
 
         <div class="orbit-shell reveal">
@@ -316,7 +347,7 @@
               </svg>
 
               <div class="orbit-center-node">
-                <svg id="orbit-lead-bot" class="agent-bot agent-bot--idle" width="84" height="84" viewBox="0 0 120 120" aria-hidden="true">
+                <svg id="orbit-lead-bot" class="agent-bot agent-bot--idle" width="82" height="82" viewBox="0 0 120 120" aria-hidden="true">
                   <defs>
                     <radialGradient id="o-core" cx="38%" cy="32%" r="75%">
                       <stop offset="0%" style="stop-color: var(--core-1)" />
@@ -327,6 +358,10 @@
                   </defs>
                   <g class="body">
                     <circle class="halo" cx="60" cy="56" r="44" />
+                    <g class="ripples">
+                      <circle class="ripple" cx="60" cy="56" r="30" />
+                      <circle class="ripple" cx="60" cy="56" r="30" />
+                    </g>
                     <ellipse class="ring ring-back" cx="60" cy="56" rx="48" ry="12" transform="rotate(-18 60 56)" />
                     <circle cx="60" cy="56" r="26" fill="url(#o-core)" />
                     <ellipse class="gloss" cx="50" cy="40" rx="10" ry="5" transform="rotate(-25 50 40)" />
@@ -340,17 +375,33 @@
                         <rect x="65" y="52.5" width="3" height="11" rx="1.5" />
                         <rect x="71" y="52.5" width="3" height="11" rx="1.5" />
                       </g>
+                      <g class="face face-waiting">
+                        <path class="wave" d="M30 58 q2.5 -4 5 0 t5 0 t5 0 t5 0 t5 0 t5 0 t5 0 t5 0 t5 0 t5 0 t5 0 t5 0" />
+                      </g>
                       <g class="face face-done"><path d="M51 56 Q60 64 69 56" /></g>
                     </g>
                   </g>
                 </svg>
                 <div class="lead-badge">
                   <span data-i18n="orbitLeadTitle">القائد</span>
-                  <button type="button" class="engine-tag claude" id="lead-engine-btn" title="تبديل محرك القائد">Claude</button>
+                  <button type="button" class="engine-tag claude" id="lead-engine-btn" title="Switch lead engine">Claude</button>
                 </div>
               </div>
 
               <div class="orbit-satellites" id="orbit-satellites"></div>
+            </div>
+
+            <!-- Live Pause Banner when Spending Cap Reached -->
+            <div class="cap-pause-banner" id="cap-pause-banner" role="alert">
+              <span id="cap-pause-text">وصل الفريق إلى سقف الصرف وتوقف بانتظار موافقتك.</span>
+              <button type="button" class="btn btn-primary btn-sm" id="cap-continue-btn" data-i18n="capContinueBtn">استمر (+30K)</button>
+            </div>
+
+            <!-- Interactive Cap Slider -->
+            <div class="cap-slider-row">
+              <label for="sim-cap-slider" data-i18n="capSliderLabel">سقف الصرف التفاعلي:</label>
+              <input type="range" id="sim-cap-slider" min="20" max="80" step="5" value="50" />
+              <span class="cap-slider-val" id="sim-cap-slider-val">50K</span>
             </div>
 
             <!-- Live Spending Strip -->
@@ -364,7 +415,7 @@
                 <strong id="sim-cached">0</strong>
               </div>
               <div class="spend-metric">
-                <span data-i18n="spendCap">سقف الصرف (50K)</span>
+                <span id="sim-cap-title" data-i18n="spendCap">نسبة السقف</span>
                 <strong id="sim-cap-pct">0%</strong>
                 <div class="cap-bar-track"><div class="cap-bar-fill" id="sim-cap-fill"></div></div>
               </div>
@@ -399,7 +450,7 @@
     </section>
 
     <!-- Isolated Copies, Review Sandbox & 5 Permission Modes -->
-    <section class="section" id="review">
+    <section class="section section-band" id="review">
       <div class="container">
         <div class="section-head reveal">
           <span class="section-label" data-i18n="reviewLabel">03 / نسخة معزولة + تحكّم كامل</span>
@@ -413,7 +464,7 @@
             <h3 style="margin:0 0 6px; font-size:17px;" data-i18n="modesHeading">أوضاع العمل الخمسة</h3>
             <p style="margin:0; font-size:13.5px; color:var(--ink-subtle);" data-i18n="modesSub">اختر مستوى الحرية المناسب لكل مهمة من أسفل مربع الكتابة.</p>
 
-            <div class="modes-list" id="modes-list" role="radiogroup" aria-label="أوضاع الصلاحيات"></div>
+            <div class="modes-list" id="modes-list" role="radiogroup" aria-label="Permission modes"></div>
 
             <div class="mode-matrix" id="mode-matrix">
               <div class="matrix-cell">
@@ -464,7 +515,7 @@
       </div>
     </section>
 
-    <!-- 15 Reports Explorer + Core Pillars -->
+    <!-- 15 Reports Explorer + Core Pillars (with Interactive Voice Visualizer) -->
     <section class="section" id="reports">
       <div class="container">
         <div class="section-head reveal">
@@ -478,7 +529,7 @@
 
           <div class="report-preview surface">
             <div>
-              <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px;">
+              <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px;">
                 <h3 id="report-preview-title" style="margin:0; font-size:19px;">تقارير الأمان ونمذجة التهديدات</h3>
                 <span class="engine-tag claude" data-i18n="readOnlyBadge">قراءة فقط · Read-only</span>
               </div>
@@ -486,7 +537,7 @@
               <div class="report-tags" id="report-preview-tags"></div>
             </div>
 
-            <div class="diagram-box" id="report-diagram-box" aria-label="معاينة مخطط التقرير"></div>
+            <div class="diagram-box" id="report-diagram-box" aria-label="Report diagram preview"></div>
 
             <div class="report-export-bar">
               <span data-i18n="reportExportNote">تُحفظ بصيغة PDF أو Markdown أو داخل docs/reports بموافقتك</span>
@@ -496,32 +547,55 @@
         </div>
 
         <!-- 4 Focused Technical Pillars -->
-        <div style="margin-top:44px;" class="pillars-grid reveal">
-          <article class="pillar-card surface">
-            <span class="pillar-num">01 / CLAUDE + CODEX</span>
-            <h3 data-i18n="p1Title">Claude و OpenAI Codex جنباً إلى جنب</h3>
-            <p data-i18n="p1Desc">يستخدم تسجيل دخول Claude Code و Codex CLI الموجودين على جهازك بلا مفاتيح API إضافية. شغّل مهمة بـ Codex، أو أضف متخصص Codex داخل فريق يقوده Claude أو العكس.</p>
+        <div class="pillars-grid">
+          <article class="pillar-card surface reveal" style="--delay:0ms">
+            <div>
+              <span class="pillar-num">01 / CLAUDE + CODEX</span>
+              <h3 data-i18n="p1Title">Claude و OpenAI Codex جنباً إلى جنب</h3>
+              <p data-i18n="p1Desc">يستخدم تسجيل دخول Claude Code و Codex CLI الموجودين على جهازك بلا مفاتيح API إضافية. شغّل مهمة بـ Codex، أو أضف متخصص Codex داخل فريق يقوده Claude أو العكس.</p>
+            </div>
             <span class="pillar-detail">claude /login · codex login</span>
           </article>
 
-          <article class="pillar-card surface">
-            <span class="pillar-num">02 / CHECKS & AUTO-VERIFY</span>
-            <h3 data-i18n="p2Title">فحوصات شاملة وتحقق تلقائي قبل إغلاق المشاكل</h3>
-            <p data-i18n="p2Desc">فحوصات للأمان والأخطاء والتصميم والأداء والاختبارات والمكتبات، مع التقاط أخطاء التشغيل والمتصفح. وعندما يقول الـ Agent أنه أصلح المشكلة، يعيد البرنامج الفحص قبل إغلاقها.</p>
+          <article class="pillar-card surface reveal" style="--delay:90ms">
+            <div>
+              <span class="pillar-num">02 / CHECKS & AUTO-VERIFY</span>
+              <h3 data-i18n="p2Title">فحوصات شاملة وتحقق تلقائي قبل إغلاق المشاكل</h3>
+              <p data-i18n="p2Desc">فحوصات للأمان والأخطاء والتصميم والأداء والاختبارات والمكتبات، مع التقاط أخطاء التشغيل والمتصفح. وعندما يقول الـ Agent أنه أصلح المشكلة، يعيد البرنامج الفحص قبل إغلاقها.</p>
+            </div>
             <span class="pillar-detail">7 Check Suites · Runtime Capture</span>
           </article>
 
-          <article class="pillar-card surface">
-            <span class="pillar-num">03 / OFFLINE VOICE</span>
-            <h3 data-i18n="p3Title">تكلّم بدل الكتابة، بالعربية والإنكليزية محلياً</h3>
-            <p data-i18n="p3Desc">يعمل نموذج Whisper large-v3-turbo محلياً على جهازك بدعم WebGPU. صوتك لا يغادر حاسوبك أبداً — تتحدث، يظهر النص في المربع، وتراجعه قبل الإرسال.</p>
-            <span class="pillar-detail">Whisper large-v3-turbo · Offline WebGPU</span>
+          <article class="pillar-card surface reveal" style="--delay:160ms">
+            <div>
+              <span class="pillar-num">03 / OFFLINE VOICE</span>
+              <h3 data-i18n="p3Title">تكلّم بدل الكتابة، بالعربية والإنكليزية محلياً</h3>
+              <p data-i18n="p3Desc">يعمل نموذج Whisper large-v3-turbo محلياً على جهازك بدعم WebGPU. صوتك لا يغادر حاسوبك أبداً — تتحدث، يظهر النص في المربع، وتراجعه قبل الإرسال.</p>
+            </div>
+            <!-- Interactive Voice Waveform Demo -->
+            <div class="voice-demo">
+              <div class="voice-controls">
+                <button type="button" class="voice-mic-btn" id="voice-demo-btn">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <rect x="9" y="2" width="6" height="11" rx="3" />
+                    <path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8" />
+                  </svg>
+                  <span id="voice-demo-label" data-i18n="voiceDemoBtn">جرّب الإملاء الصوتي</span>
+                </button>
+                <div class="voice-bars" id="voice-bars" aria-hidden="true">
+                  <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+                </div>
+              </div>
+              <div class="voice-transcript" id="voice-transcript" data-i18n="voiceIdleHint">اضغط لتجربة محاكاة تحويل الصوت إلى نص محلياً...</div>
+            </div>
           </article>
 
-          <article class="pillar-card surface">
-            <span class="pillar-num">04 / SAFETY & SPENDING CAPS</span>
-            <h3 data-i18n="p4Title">سقف صرف وحماية محلية على 127.0.0.1</h3>
-            <p data-i18n="p4Desc">ضع حداً للتوكنز أو نسبة من سقف الـ 5 ساعات يتوقف عنده العمل وينتظر موافقتك. السيرفر يستمع على جهازك فقط، ويحذرك قبل فتح أي مجلد فيه hooks أو MCP تلقائية.</p>
+          <article class="pillar-card surface reveal" style="--delay:230ms">
+            <div>
+              <span class="pillar-num">04 / SAFETY & SPENDING CAPS</span>
+              <h3 data-i18n="p4Title">سقف صرف وحماية محلية على 127.0.0.1</h3>
+              <p data-i18n="p4Desc">ضع حداً للتوكنز أو نسبة من سقف الـ 5 ساعات يتوقف عنده العمل وينتظر موافقتك. السيرفر يستمع على جهازك فقط، ويحذرك قبل فتح أي مجلد فيه hooks أو MCP تلقائية.</p>
+            </div>
             <span class="pillar-detail">127.0.0.1 Only · Token & 5h Cap</span>
           </article>
         </div>
@@ -529,7 +603,7 @@
     </section>
 
     <!-- Quick Start Section -->
-    <section class="section section-tight" id="quickstart">
+    <section class="section section-tight section-band" id="quickstart">
       <div class="container">
         <div class="install-shell surface reveal">
           <div>
@@ -546,7 +620,7 @@
           </div>
 
           <div>
-            <div class="install-tabs" role="tablist" aria-label="طريقة التشغيل">
+            <div class="install-tabs" role="tablist" aria-label="Install method">
               <button type="button" class="tab-btn is-active" id="install-tab-direct" data-install="direct" data-i18n="instDirect">مباشر (Node.js)</button>
               <button type="button" class="tab-btn" id="install-tab-docker" data-install="docker" data-i18n="instDocker">Docker Compose</button>
               <button type="button" class="tab-btn" id="install-tab-win" data-install="windows" data-i18n="instWin">Windows</button>
@@ -615,7 +689,7 @@
   </footer>
 
   <!-- Lightbox Modal for Screenshots -->
-  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="معاينة الصورة">
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Screenshot preview">
     <div class="lightbox-inner">
       <img id="lightbox-img" src="" alt="" />
       <div class="lightbox-bar">
