@@ -251,6 +251,18 @@ test('معلومات Codex: الموديلات بنفس القائمة، وال�
   assert.deepEqual([missing.codex.state, missing.models.length], [process.platform === 'win32' ? missing.codex.state : 'missing', 1]);
 });
 
+// الـ SDK الحقيقي حزمة ES (Module)، وحسب المعيار ما تقبل كتابة حتى من كائن مبني فوقها.
+// بعض نسخ Node تطبّق هذا، فكان يطلع «Cannot assign to read only property 'codexInfo' of object '[object Module]'»
+test('الـ SDK حزمة ما تقبل كتابة: اللف ينجح، والدوال توصل لـ Claude', async () => {
+  const fake = createFakeSdk();
+  const sealed = new Proxy(fake, { set: () => false, defineProperty: () => false });
+  const sdk = await withCodex(async () => sealed, { home: fs.mkdtempSync(path.join(tmp, 'home-')), command: ['no-codex'], env: process.env, isOn: () => false })();
+  assert.deepEqual(await sdk.codexInfo(), { state: 'off', models: [] });
+  sdk.query({ prompt: 'هلا', options: { model: 'opus' } });
+  assert.equal(fake.queries.length, 1, 'الموديل مو Codex فيروح لـ Claude');
+  assert.equal(sdk.resolveSettings, fake.resolveSettings, 'الدوال اللي ما نلفها تجي من Claude نفسه');
+});
+
 test('صرف جلسات Codex يدخل بحساب المشروع', async () => {
   const w = makeCodex();
   const chat = newChat(w);
