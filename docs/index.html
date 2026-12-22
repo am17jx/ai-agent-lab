@@ -1,0 +1,630 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Agent Lab — مساحة عمل محلية لمشاريعك مع Claude و Codex</title>
+  <meta name="description" content="مساحة عمل محلية على جهازك للاشتغال على مشاريعك مع Claude و OpenAI Codex: Agent واحد أو فريق كامل بنسخ Git معزولة، مراجعة قبل الدمج، فحوصات، 15 تقريراً بمخططات Mermaid، إدخال صوتي وسقف صرف." />
+  <meta name="theme-color" content="#070D14" />
+
+  <!-- Open Graph / Social -->
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Agent Lab — فريقك الذكي على مشاريعك، على جهازك" />
+  <meta property="og:description" content="افتح مجلد مشروعك واشتغل مع Claude و Codex في نسخ معزولة تراجعها وتدمجها بيدك. عربي وإنكليزي بالكامل." />
+  <meta property="og:image" content="images/ar-overview.png" />
+
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Reem+Kufi:wght@600;700&family=Unbounded:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Sticky Navigation -->
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a href="#top" class="brand" id="nav-brand-link">
+        <svg class="brand-mark" viewBox="0 0 120 120" aria-hidden="true">
+          <defs>
+            <radialGradient id="nav-core-grad" cx="38%" cy="32%" r="75%">
+              <stop offset="0%" stop-color="#7FD4F2" />
+              <stop offset="55%" stop-color="#0E86B3" />
+              <stop offset="100%" stop-color="#06283A" />
+            </radialGradient>
+          </defs>
+          <ellipse cx="60" cy="56" rx="50" ry="13" transform="rotate(-18 60 56)" fill="none" stroke="#52C0E6" stroke-width="3" stroke-dasharray="10 6" />
+          <circle cx="60" cy="56" r="28" fill="url(#nav-core-grad)" />
+          <rect x="38" y="50" width="44" height="16" rx="8" fill="#070D14" opacity=".85" />
+          <line x1="52" y1="58" x2="68" y2="58" stroke="#95DFF7" stroke-width="4" stroke-linecap="round" />
+        </svg>
+        <div class="brand-text">
+          <span class="brand-name">AGENT <span>LAB</span></span>
+          <span class="brand-sub" data-i18n="brandSub">فريقك على مشاريعك</span>
+        </div>
+      </a>
+
+      <nav class="nav-links" aria-label="التنقل الرئيسي">
+        <a href="#showcase" data-i18n="navShowcase">الواجهة</a>
+        <a href="#teams" data-i18n="navTeams">مدار الفريق</a>
+        <a href="#review" data-i18n="navReview">المراجعة والنسخ</a>
+        <a href="#reports" data-i18n="navReports">التقارير والمزايا</a>
+        <a href="#quickstart" data-i18n="navStart">التشغيل</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button type="button" class="lang-switch" id="lang-toggle-btn" aria-label="Switch language">
+          <span id="lang-toggle-label">EN</span>
+        </button>
+        <a href="https://github.com/am17jx/ai-agent-lab" target="_blank" rel="noopener noreferrer" class="nav-github" id="nav-github-link">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.05 11.05 0 0 1 5.79 0c2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.7 5.39-5.27 5.68.42.36.79 1.07.79 2.15 0 1.55-.01 2.8-.01 3.18 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/>
+          </svg>
+          <span>GitHub</span>
+        </a>
+        <button type="button" class="menu-toggle" id="mobile-menu-btn" aria-expanded="false" aria-controls="mobile-drawer" aria-label="القائمة">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="4" y1="7" x2="20" y2="7" />
+            <line x1="4" y1="12" x2="20" y2="12" />
+            <line x1="4" y1="17" x2="20" y2="17" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="mobile-drawer" id="mobile-drawer">
+      <a href="#showcase" data-i18n="navShowcase">الواجهة</a>
+      <a href="#teams" data-i18n="navTeams">مدار الفريق</a>
+      <a href="#review" data-i18n="navReview">المراجعة والنسخ</a>
+      <a href="#reports" data-i18n="navReports">التقارير والمزايا</a>
+      <a href="#quickstart" data-i18n="navStart">التشغيل</a>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero Section -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="hero-eyebrow" data-i18n="heroEyebrow">LOCAL-FIRST · CLAUDE CODE + OPENAI CODEX</div>
+          <h1 class="hero-title" data-i18n="heroTitle">فريق Agents كامل على مشاريعك، وملفاتك تبقى بأمان</h1>
+          <p class="hero-lead" data-i18n="heroLead">
+            افتح مجلد مشروعك على جهازك واكتب ما تريده — يعمل عليه Agent واحد أو فريق حتى 5 متخصصين من Claude و Codex داخل نسخة Git معزولة، وتراجع أنت كل سطر قبل أن يلمس ملفاتك.
+          </p>
+          <div class="hero-cta">
+            <a href="#quickstart" class="btn btn-primary" id="hero-start-cta" data-i18n="heroCtaStart">شغّله على جهازك</a>
+            <a href="#teams" class="btn btn-secondary" id="hero-demo-cta" data-i18n="heroCtaDemo">جرّب محاكي الفريق</a>
+            <a href="https://github.com/am17jx/ai-agent-lab" target="_blank" rel="noopener noreferrer" class="btn btn-ghost" id="hero-repo-cta" data-i18n="heroCtaRepo">الكود على GitHub</a>
+          </div>
+
+          <div class="hero-facts">
+            <div class="fact-item">
+              <strong>100%</strong>
+              <span data-i18n="factLocal">محلي على جهازك بدون مفتاح API إضافي</span>
+            </div>
+            <div class="fact-item">
+              <strong>1 → 5</strong>
+              <span data-i18n="factTeam">من Agent واحد إلى فريق متخصصين متعاون</span>
+            </div>
+            <div class="fact-item">
+              <strong>15+</strong>
+              <span data-i18n="factReports">تقارير معمارية وأمنية بمخططات Mermaid</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Interactive Astrolabe + Nawa Core Showcase -->
+        <div class="nawa-stage surface" id="hero-nawa-stage">
+          <div class="stage-header">
+            <span data-i18n="nawaInteractiveLabel">جرّب حالات «نواة» الحقيقية</span>
+            <span class="stage-status-chip" id="nawa-status-chip" data-state="thinking">نواة تشتغل</span>
+          </div>
+
+          <div class="astrolabe-wrap" id="hero-astrolabe-wrap">
+            <!-- Authentic Astrolabe SVG -->
+            <svg viewBox="0 0 400 400" class="astrolabe-svg" aria-hidden="true">
+              <defs>
+                <clipPath id="hero-astro-clip">
+                  <circle cx="200" cy="200" r="172" />
+                </clipPath>
+              </defs>
+              <circle cx="200" cy="200" r="196" />
+              <circle cx="200" cy="200" r="178" />
+              <circle cx="200" cy="200" r="172" class="faint" />
+              <circle cx="200" cy="200" r="187" pathLength="360" class="ticks" />
+              <circle cx="200" cy="200" r="184" pathLength="360" class="ticks long" />
+              <g clip-path="url(#hero-astro-clip)" class="faint">
+                <circle cx="200" cy="208" r="150" />
+                <circle cx="200" cy="193" r="127" />
+                <circle cx="200" cy="178" r="104" />
+                <circle cx="200" cy="163" r="81" />
+                <circle cx="200" cy="148" r="58" />
+                <circle cx="200" cy="133" r="35" />
+                <circle cx="130" cy="262" r="176.5" />
+                <circle cx="270" cy="262" r="176.5" />
+                <circle cx="70" cy="262" r="207.7" />
+                <circle cx="330" cy="262" r="207.7" />
+                <path d="M28 200H372M200 28V372" />
+              </g>
+              <circle cx="200" cy="222" r="112" class="zodiac" />
+            </svg>
+
+            <!-- Live Animated AgentBot "Nawa" -->
+            <svg id="hero-nawa-bot" class="agent-bot agent-bot--thinking" width="168" height="168" viewBox="0 0 120 120" role="img" aria-label="Agent Lab Nawa Core">
+              <defs>
+                <radialGradient id="h-core" cx="38%" cy="32%" r="75%">
+                  <stop offset="0%" style="stop-color: var(--core-1)" />
+                  <stop offset="55%" style="stop-color: var(--core-2)" />
+                  <stop offset="100%" style="stop-color: var(--core-3)" />
+                </radialGradient>
+                <radialGradient id="h-halo">
+                  <stop offset="40%" stop-color="#fff" stop-opacity="1" />
+                  <stop offset="100%" stop-color="#fff" stop-opacity="0" />
+                </radialGradient>
+                <mask id="h-haloMask">
+                  <circle cx="60" cy="56" r="48" fill="url(#h-halo)" />
+                </mask>
+                <clipPath id="h-coreClip"><circle cx="60" cy="56" r="28" /></clipPath>
+                <clipPath id="h-visorClip"><rect x="38" y="50" width="44" height="16" rx="8" /></clipPath>
+                <filter id="h-blur" x="-50%" y="-50%" width="200%" height="200%">
+                  <feGaussianBlur stdDeviation="5" />
+                </filter>
+                <filter id="h-glow" filterUnits="userSpaceOnUse" x="30" y="40" width="60" height="36">
+                  <feGaussianBlur stdDeviation="1.6" result="b" />
+                  <feMerge>
+                    <feMergeNode in="b" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+                <mask id="h-front">
+                  <rect x="-40" y="56" width="200" height="90" fill="#fff" transform="rotate(-18 60 56)" />
+                </mask>
+              </defs>
+
+              <g class="body">
+                <circle class="halo" cx="60" cy="56" r="48" mask="url(#h-haloMask)" />
+                <g class="ripples">
+                  <circle class="ripple" cx="60" cy="56" r="30" />
+                  <circle class="ripple" cx="60" cy="56" r="30" />
+                  <circle class="ripple" cx="60" cy="56" r="30" />
+                </g>
+
+                <ellipse class="ring ring-back" cx="60" cy="56" rx="50" ry="13" transform="rotate(-18 60 56)" />
+                <g transform="rotate(-18 60 56)">
+                  <circle class="sat-blue" r="3">
+                    <animateMotion class="nawa-orbit-anim" dur="1.4s" begin="0s" repeatCount="indefinite" path="M10,56 A50,13 0 1,0 110,56 A50,13 0 1,0 10,56" />
+                  </circle>
+                  <circle class="sat-rose" r="3">
+                    <animateMotion class="nawa-orbit-anim" dur="1.4s" begin="-0.46s" repeatCount="indefinite" path="M10,56 A50,13 0 1,0 110,56 A50,13 0 1,0 10,56" />
+                  </circle>
+                  <circle class="sat" r="2">
+                    <animateMotion class="nawa-orbit-anim" dur="1.4s" begin="-0.93s" repeatCount="indefinite" path="M10,56 A50,13 0 1,0 110,56 A50,13 0 1,0 10,56" />
+                  </circle>
+                </g>
+
+                <circle cx="60" cy="56" r="28" fill="url(#h-core)" />
+                <g clip-path="url(#h-coreClip)">
+                  <g class="swirl" filter="url(#h-blur)">
+                    <ellipse class="swirl-blob" cx="76" cy="44" rx="14" ry="9" />
+                    <ellipse class="swirl-blob" cx="44" cy="70" rx="9" ry="6" opacity="0.4" />
+                  </g>
+                </g>
+                <ellipse class="gloss" cx="50" cy="40" rx="11" ry="6" transform="rotate(-25 50 40)" />
+
+                <rect class="visor" x="38" y="50" width="44" height="16" rx="8" />
+                <g filter="url(#h-glow)" clip-path="url(#h-visorClip)">
+                  <g class="face face-idle"><line x1="52" y1="58" x2="68" y2="58" /></g>
+                  <g class="face face-thinking">
+                    <rect x="46" y="52.5" width="3" height="11" rx="1.5" />
+                    <rect x="52" y="52.5" width="3" height="11" rx="1.5" />
+                    <rect x="58.5" y="52.5" width="3" height="11" rx="1.5" />
+                    <rect x="65" y="52.5" width="3" height="11" rx="1.5" />
+                    <rect x="71" y="52.5" width="3" height="11" rx="1.5" />
+                  </g>
+                  <g class="face face-waiting">
+                    <path class="wave" d="M30 58 q2.5 -4 5 0 t5 0 t5 0 t5 0 t5 0 t5 0 t5 0 t5 0 t5 0 t5 0 t5 0 t5 0 t5 0 t5 0 t5 0" />
+                  </g>
+                  <g class="face face-done"><path d="M51 56 Q60 64 69 56" /></g>
+                  <g class="face face-error"><path d="M47 58 L51 55 L55 61 L59 55 L63 61 L67 55 L71 58" /></g>
+                </g>
+
+                <g mask="url(#h-front)">
+                  <ellipse class="ring ring-front" cx="60" cy="56" rx="50" ry="13" transform="rotate(-18 60 56)" />
+                </g>
+
+                <g class="sparks">
+                  <path class="spark" d="M98 22 l1.5 4 4 1.5 -4 1.5 -1.5 4 -1.5 -4 -4 -1.5 4 -1.5z" />
+                  <path class="spark" d="M20 26 l1.2 3 3 1.2 -3 1.2 -1.2 3 -1.2 -3 -3 -1.2 3 -1.2z" />
+                  <path class="spark" d="M104 78 l1 2.6 2.6 1 -2.6 1 -1 2.6 -1 -2.6 -2.6 -1 2.6 -1z" />
+                  <path class="spark" d="M16 86 l1.2 3 3 1.2 -3 1.2 -1.2 3 -1.2 -3 -3 -1.2 3 -1.2z" />
+                </g>
+              </g>
+            </svg>
+          </div>
+
+          <p class="stage-caption" id="nawa-caption">تقوم بقراءة الملفات وتعديلها في نسخة Git معزولة دون لمس مشروعك الأصلي.</p>
+
+          <div class="state-controls" role="group" aria-label="حالات نواة">
+            <button type="button" class="state-btn" id="state-btn-idle" data-bot-state="idle" data-i18n="stateIdle">جاهزة</button>
+            <button type="button" class="state-btn is-active" id="state-btn-thinking" data-bot-state="thinking" data-i18n="stateThinking">تشتغل</button>
+            <button type="button" class="state-btn" id="state-btn-waiting" data-bot-state="waiting" data-i18n="stateWaiting">تنتظر موافقتك</button>
+            <button type="button" class="state-btn" id="state-btn-done" data-bot-state="done" data-i18n="stateDone">خلّصت</button>
+            <button type="button" class="state-btn" id="state-btn-error" data-bot-state="error" data-i18n="stateError">خطأ</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Real Interface Interactive Showcase -->
+    <section class="section" id="showcase">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-label" data-i18n="showcaseLabel">01 / الواجهة الحقيقية</span>
+          <h2 class="section-title" data-i18n="showcaseTitle">كل أقسام مشروعك في مساحة واحدة، بالعربية والإنكليزية</h2>
+          <p class="section-desc" data-i18n="showcaseDesc">تصفّح لقطات حقيقية من Agent Lab — بدّل اللغة من الأعلى وستتغيّر الواجهة واللقطات معها تلقائياً، واضغط على أي لقطة لتكبيرها.</p>
+        </div>
+
+        <div class="showcase-tabs reveal" role="tablist" aria-label="لقطات الواجهة">
+          <button type="button" class="tab-btn is-active" role="tab" aria-selected="true" id="tab-overview" data-shot="overview" data-i18n="shotOverview">نظرة عامة</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" id="tab-team" data-shot="team" data-i18n="shotTeam">مدار الفريق</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" id="tab-review" data-shot="review" data-i18n="shotReview">المراجعة والدمج</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" id="tab-issues" data-shot="issues" data-i18n="shotIssues">المشاكل والتحقق</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" id="tab-report" data-shot="report" data-i18n="shotReport">التقارير والمخططات</button>
+        </div>
+
+        <div class="app-window reveal">
+          <div class="window-bar">
+            <div class="window-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+            <div class="window-address" id="showcase-url">http://localhost:3000/shop-api/overview</div>
+            <button type="button" class="window-zoom-btn" id="showcase-zoom-btn">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>
+              </svg>
+              <span data-i18n="zoomLabel">تكبير</span>
+            </button>
+          </div>
+          <div class="window-viewport" id="showcase-viewport">
+            <img id="showcase-img" src="images/ar-overview.png" alt="صفحة النظرة العامة في Agent Lab" loading="eager" />
+          </div>
+          <div class="window-footer">
+            <div>
+              <h3 class="window-caption-title" id="showcase-title">نظرة عامة حيّة على مشروعك</h3>
+              <p class="window-caption-text" id="showcase-text">المشاكل المفتوحة، آخر فحص أمني، صرف التوكنز خلال 7 أيام، مهام جاهزة، ومربع كتابة يدعم الأوامر بـ / وذكر الملفات بـ @ والصوت والصور.</p>
+            </div>
+            <span class="window-meta-note" id="showcase-meta">127.0.0.1 · Local Workspace</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Team Orbit Simulator -->
+    <section class="section" id="teams">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-label" data-i18n="teamsLabel">02 / محاكي مدار الفريق التفاعلي</span>
+          <h2 class="section-title" data-i18n="teamsTitle">شكّل فريقك من Claude و Codex وشاهدهم يعملون معاً</h2>
+          <p class="section-desc" data-i18n="teamsDesc">القائد يدرس المشروع ويوزّع المهام على ما يصل إلى 5 متخصصين يعملون بالتوازي ويتراسلون مباشرة. يمكنك خلط Claude مع Codex في نفس الفريق ومراقبة سقف الصرف لحظياً.</p>
+        </div>
+
+        <div class="orbit-shell reveal">
+          <!-- Visual Orbit Stage -->
+          <div class="orbit-stage-card surface">
+            <div class="orbit-canvas-box" id="orbit-canvas-box">
+              <svg class="orbit-svg" id="orbit-svg" viewBox="0 0 500 360" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+                <circle class="orbit-track" cx="250" cy="180" r="128" />
+                <circle class="orbit-track" cx="250" cy="180" r="78" style="opacity:0.45" />
+                <g id="orbit-links-group"></g>
+              </svg>
+
+              <div class="orbit-center-node">
+                <svg id="orbit-lead-bot" class="agent-bot agent-bot--idle" width="84" height="84" viewBox="0 0 120 120" aria-hidden="true">
+                  <defs>
+                    <radialGradient id="o-core" cx="38%" cy="32%" r="75%">
+                      <stop offset="0%" style="stop-color: var(--core-1)" />
+                      <stop offset="55%" style="stop-color: var(--core-2)" />
+                      <stop offset="100%" style="stop-color: var(--core-3)" />
+                    </radialGradient>
+                    <clipPath id="o-visorClip"><rect x="38" y="50" width="44" height="16" rx="8" /></clipPath>
+                  </defs>
+                  <g class="body">
+                    <circle class="halo" cx="60" cy="56" r="44" />
+                    <ellipse class="ring ring-back" cx="60" cy="56" rx="48" ry="12" transform="rotate(-18 60 56)" />
+                    <circle cx="60" cy="56" r="26" fill="url(#o-core)" />
+                    <ellipse class="gloss" cx="50" cy="40" rx="10" ry="5" transform="rotate(-25 50 40)" />
+                    <rect class="visor" x="38" y="50" width="44" height="16" rx="8" />
+                    <g clip-path="url(#o-visorClip)">
+                      <g class="face face-idle"><line x1="52" y1="58" x2="68" y2="58" /></g>
+                      <g class="face face-thinking">
+                        <rect x="46" y="52.5" width="3" height="11" rx="1.5" />
+                        <rect x="52" y="52.5" width="3" height="11" rx="1.5" />
+                        <rect x="58.5" y="52.5" width="3" height="11" rx="1.5" />
+                        <rect x="65" y="52.5" width="3" height="11" rx="1.5" />
+                        <rect x="71" y="52.5" width="3" height="11" rx="1.5" />
+                      </g>
+                      <g class="face face-done"><path d="M51 56 Q60 64 69 56" /></g>
+                    </g>
+                  </g>
+                </svg>
+                <div class="lead-badge">
+                  <span data-i18n="orbitLeadTitle">القائد</span>
+                  <button type="button" class="engine-tag claude" id="lead-engine-btn" title="تبديل محرك القائد">Claude</button>
+                </div>
+              </div>
+
+              <div class="orbit-satellites" id="orbit-satellites"></div>
+            </div>
+
+            <!-- Live Spending Strip -->
+            <div class="spend-strip">
+              <div class="spend-metric">
+                <span data-i18n="spendTokens">التوكنز المستهلكة</span>
+                <strong id="sim-tokens">0</strong>
+              </div>
+              <div class="spend-metric">
+                <span data-i18n="spendCached">قراءات من الكاش</span>
+                <strong id="sim-cached">0</strong>
+              </div>
+              <div class="spend-metric">
+                <span data-i18n="spendCap">سقف الصرف (50K)</span>
+                <strong id="sim-cap-pct">0%</strong>
+                <div class="cap-bar-track"><div class="cap-bar-fill" id="sim-cap-fill"></div></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Interactive Team Builder & Live Feed -->
+          <div class="orbit-controls-card surface">
+            <div>
+              <p class="control-group-title" data-i18n="goalSelectTitle">1. اختر هدفاً للفريق</p>
+              <div class="goal-pills" id="goal-pills">
+                <button type="button" class="goal-pill is-active" data-goal="coupons" id="goal-coupons" data-i18n="goalCoupons">أضف كوبونات خصم مع اختبارات</button>
+                <button type="button" class="goal-pill" data-goal="security" id="goal-security" data-i18n="goalSecurity">افحص الثغرات الأمنية وأصلحها</button>
+                <button type="button" class="goal-pill" data-goal="api" id="goal-api" data-i18n="goalApi">أعد هيكلة الـ API ووثّقه</button>
+              </div>
+            </div>
+
+            <div>
+              <p class="control-group-title" data-i18n="specSelectTitle">2. اختر المتخصصين ومحرك كل عضو (اضغط Claude / Codex للتبديل)</p>
+              <div class="specialist-list" id="specialist-list"></div>
+            </div>
+
+            <div class="orbit-run-row">
+              <button type="button" class="btn btn-primary btn-sm" id="run-team-sim-btn" data-i18n="runSimBtn">شغّل المحاكاة</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="reset-team-sim-btn" data-i18n="resetSimBtn">إعادة ضبط</button>
+            </div>
+
+            <div class="team-feed" id="team-feed" aria-live="polite"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Isolated Copies, Review Sandbox & 5 Permission Modes -->
+    <section class="section" id="review">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-label" data-i18n="reviewLabel">03 / نسخة معزولة + تحكّم كامل</span>
+          <h2 class="section-title" data-i18n="reviewTitle">جرّب المراجعة قبل الدمج وأوضاع الصلاحيات الخمسة</h2>
+          <p class="section-desc" data-i18n="reviewDesc">كل مهمة جديدة تبدأ افتراضياً في نسخة Git معزولة. اضغط على أي رقم سطر أدناه لتضيف ملاحظة وتعيدها للـ Agent، أو اختر الملفات وادمجها بأمان مع إمكانية التراجع عن آخر دمج.</p>
+        </div>
+
+        <div class="review-grid reveal">
+          <!-- 5 Permission Modes Interactive Selector -->
+          <div class="modes-panel surface">
+            <h3 style="margin:0 0 6px; font-size:17px;" data-i18n="modesHeading">أوضاع العمل الخمسة</h3>
+            <p style="margin:0; font-size:13.5px; color:var(--ink-subtle);" data-i18n="modesSub">اختر مستوى الحرية المناسب لكل مهمة من أسفل مربع الكتابة.</p>
+
+            <div class="modes-list" id="modes-list" role="radiogroup" aria-label="أوضاع الصلاحيات"></div>
+
+            <div class="mode-matrix" id="mode-matrix">
+              <div class="matrix-cell">
+                <span data-i18n="matReads">قراءة الملفات</span>
+                <strong id="mat-reads" class="is-auto">تلقائي</strong>
+              </div>
+              <div class="matrix-cell">
+                <span data-i18n="matEdits">تعديل الكود</span>
+                <strong id="mat-edits" class="is-ask">يسألك أولاً</strong>
+              </div>
+              <div class="matrix-cell">
+                <span data-i18n="matCmds">تشغيل الأوامر</span>
+                <strong id="mat-cmds" class="is-ask">يسألك أولاً</strong>
+              </div>
+            </div>
+          </div>
+
+          <!-- Interactive Isolated Diff Review Sandbox -->
+          <div class="diff-panel surface">
+            <div class="diff-top">
+              <div class="diff-files" id="diff-files"></div>
+              <span class="engine-tag claude" style="display:inline-flex;align-items:center;gap:6px;">
+                <span data-i18n="isolatedBadge">نسخة معزولة</span>
+                <span aria-hidden="true">·</span>
+                <bdi dir="ltr">~/.agent-lab/copies</bdi>
+              </span>
+            </div>
+
+            <div class="diff-body" id="diff-body"></div>
+
+            <div class="diff-note-editor" id="diff-note-editor" style="display:none;">
+              <input type="text" id="diff-note-input" placeholder="اكتب ملاحظتك على السطر..." />
+              <button type="button" class="btn btn-primary btn-sm" id="diff-note-save" data-i18n="saveNoteBtn">حفظ</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="diff-note-cancel" data-i18n="cancelNoteBtn">إلغاء</button>
+            </div>
+
+            <div class="diff-actions">
+              <span class="diff-hint" id="diff-hint" data-i18n="diffHint">اضغط على أي رقم سطر لكتابة ملاحظة للـ Agent</span>
+              <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                <button type="button" class="btn btn-secondary btn-sm" id="diff-send-notes-btn">أرسل الملاحظات للـ Agent</button>
+                <button type="button" class="btn btn-primary btn-sm" id="diff-merge-btn" data-i18n="mergeSelectedBtn">ادمج الملفات المختارة</button>
+              </div>
+            </div>
+
+            <div class="diff-feedback" id="diff-feedback" role="status"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 15 Reports Explorer + Core Pillars -->
+    <section class="section" id="reports">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-label" data-i18n="reportsLabel">04 / تقارير هندسية من الكود نفسه</span>
+          <h2 class="section-title" data-i18n="reportsTitle">15 تقريراً قياسياً بمخططات Mermaid، وأنواعك الخاصة</h2>
+          <p class="section-desc" data-i18n="reportsDesc">اختر فئة التقرير: جلسة منفصلة للقراءة فقط تدرس كود مشروعك وتكتب لك وثيقة منظمة بالعربية أو الإنكليزية قابلة للحفظ PDF أو Markdown دون تعديل أي ملف.</p>
+        </div>
+
+        <div class="reports-shell reveal">
+          <div class="report-cats" id="report-cats"></div>
+
+          <div class="report-preview surface">
+            <div>
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px;">
+                <h3 id="report-preview-title" style="margin:0; font-size:19px;">تقارير الأمان ونمذجة التهديدات</h3>
+                <span class="engine-tag claude" data-i18n="readOnlyBadge">قراءة فقط · Read-only</span>
+              </div>
+              <p id="report-preview-desc" style="margin:0 0 14px; font-size:14.5px; color:var(--ink-muted);"></p>
+              <div class="report-tags" id="report-preview-tags"></div>
+            </div>
+
+            <div class="diagram-box" id="report-diagram-box" aria-label="معاينة مخطط التقرير"></div>
+
+            <div class="report-export-bar">
+              <span data-i18n="reportExportNote">تُحفظ بصيغة PDF أو Markdown أو داخل docs/reports بموافقتك</span>
+              <span dir="ltr" style="color:var(--sky); font-family:var(--font-mono); unicode-bidi:isolate;">+ Custom Types</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4 Focused Technical Pillars -->
+        <div style="margin-top:44px;" class="pillars-grid reveal">
+          <article class="pillar-card surface">
+            <span class="pillar-num">01 / CLAUDE + CODEX</span>
+            <h3 data-i18n="p1Title">Claude و OpenAI Codex جنباً إلى جنب</h3>
+            <p data-i18n="p1Desc">يستخدم تسجيل دخول Claude Code و Codex CLI الموجودين على جهازك بلا مفاتيح API إضافية. شغّل مهمة بـ Codex، أو أضف متخصص Codex داخل فريق يقوده Claude أو العكس.</p>
+            <span class="pillar-detail">claude /login · codex login</span>
+          </article>
+
+          <article class="pillar-card surface">
+            <span class="pillar-num">02 / CHECKS & AUTO-VERIFY</span>
+            <h3 data-i18n="p2Title">فحوصات شاملة وتحقق تلقائي قبل إغلاق المشاكل</h3>
+            <p data-i18n="p2Desc">فحوصات للأمان والأخطاء والتصميم والأداء والاختبارات والمكتبات، مع التقاط أخطاء التشغيل والمتصفح. وعندما يقول الـ Agent أنه أصلح المشكلة، يعيد البرنامج الفحص قبل إغلاقها.</p>
+            <span class="pillar-detail">7 Check Suites · Runtime Capture</span>
+          </article>
+
+          <article class="pillar-card surface">
+            <span class="pillar-num">03 / OFFLINE VOICE</span>
+            <h3 data-i18n="p3Title">تكلّم بدل الكتابة، بالعربية والإنكليزية محلياً</h3>
+            <p data-i18n="p3Desc">يعمل نموذج Whisper large-v3-turbo محلياً على جهازك بدعم WebGPU. صوتك لا يغادر حاسوبك أبداً — تتحدث، يظهر النص في المربع، وتراجعه قبل الإرسال.</p>
+            <span class="pillar-detail">Whisper large-v3-turbo · Offline WebGPU</span>
+          </article>
+
+          <article class="pillar-card surface">
+            <span class="pillar-num">04 / SAFETY & SPENDING CAPS</span>
+            <h3 data-i18n="p4Title">سقف صرف وحماية محلية على 127.0.0.1</h3>
+            <p data-i18n="p4Desc">ضع حداً للتوكنز أو نسبة من سقف الـ 5 ساعات يتوقف عنده العمل وينتظر موافقتك. السيرفر يستمع على جهازك فقط، ويحذرك قبل فتح أي مجلد فيه hooks أو MCP تلقائية.</p>
+            <span class="pillar-detail">127.0.0.1 Only · Token & 5h Cap</span>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Quick Start Section -->
+    <section class="section section-tight" id="quickstart">
+      <div class="container">
+        <div class="install-shell surface reveal">
+          <div>
+            <span class="section-label" data-i18n="startLabel">05 / ابدأ خلال دقيقتين</span>
+            <h2 class="section-title" style="margin-bottom:12px;" data-i18n="startTitle">شغّل Agent Lab على جهازك الآن</h2>
+            <p class="section-desc" style="font-size:15.5px;" data-i18n="startDesc">لا يوجد تسجيل حساب ولا اشتراك جديد. كل ما تحتاجه هو أدواتك المحلية ونسخة من المستودع.</p>
+
+            <ul class="prereq-list">
+              <li><span class="prereq-dot"></span><span data-i18n="reqNode">Node.js إصدار 22.12 أو أحدث</span></li>
+              <li><span class="prereq-dot"></span><span data-i18n="reqClaude">Claude Code مسجّل الدخول عبر claude ثم /login</span></li>
+              <li><span class="prereq-dot"></span><span data-i18n="reqGit">Git للنسخ المعزولة وصفحة المراجعة والدمج</span></li>
+              <li><span class="prereq-dot is-optional"></span><span data-i18n="reqCodex">اختياري: Codex CLI مسجّل الدخول بـ codex login</span></li>
+            </ul>
+          </div>
+
+          <div>
+            <div class="install-tabs" role="tablist" aria-label="طريقة التشغيل">
+              <button type="button" class="tab-btn is-active" id="install-tab-direct" data-install="direct" data-i18n="instDirect">مباشر (Node.js)</button>
+              <button type="button" class="tab-btn" id="install-tab-docker" data-install="docker" data-i18n="instDocker">Docker Compose</button>
+              <button type="button" class="tab-btn" id="install-tab-win" data-install="windows" data-i18n="instWin">Windows</button>
+            </div>
+
+            <div class="terminal-card">
+              <div class="terminal-head">
+                <span id="terminal-title">bash — ai-agent-lab</span>
+                <button type="button" class="copy-btn" id="copy-install-btn">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="9" y="9" width="13" height="13" rx="2"/>
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                  </svg>
+                  <span id="copy-install-label" data-i18n="copyBtn">نسخ الأوامر</span>
+                </button>
+              </div>
+              <pre class="terminal-pre" id="terminal-code"></pre>
+            </div>
+
+            <p class="install-note" id="install-note" data-i18n="instNoteDirect">
+              يفتح البرنامج تلقائياً على http://localhost:3000 ويبدأ باللغة العربية مع زر EN في أسفل الشريط الجانبي للتبديل للإنكليزية.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-inner">
+        <div class="brand">
+          <svg class="brand-mark" viewBox="0 0 120 120" aria-hidden="true">
+            <defs>
+              <radialGradient id="ft-core-grad" cx="38%" cy="32%" r="75%">
+                <stop offset="0%" stop-color="#7FD4F2" />
+                <stop offset="55%" stop-color="#0E86B3" />
+                <stop offset="100%" stop-color="#06283A" />
+              </radialGradient>
+            </defs>
+            <ellipse cx="60" cy="56" rx="50" ry="13" transform="rotate(-18 60 56)" fill="none" stroke="#52C0E6" stroke-width="3" stroke-dasharray="10 6" />
+            <circle cx="60" cy="56" r="28" fill="url(#ft-core-grad)" />
+            <rect x="38" y="50" width="44" height="16" rx="8" fill="#070D14" opacity=".85" />
+            <line x1="52" y1="58" x2="68" y2="58" stroke="#95DFF7" stroke-width="4" stroke-linecap="round" />
+          </svg>
+          <div class="brand-text">
+            <span class="brand-name">AGENT <span>LAB</span></span>
+            <span class="brand-sub" data-i18n="footerTag">مفتوح المصدر · رخصة ISC</span>
+          </div>
+        </div>
+
+        <div class="footer-links">
+          <a href="https://github.com/am17jx/ai-agent-lab" target="_blank" rel="noopener noreferrer" data-i18n="footRepo">المستودع</a>
+          <a href="https://github.com/am17jx/ai-agent-lab/blob/main/README.ar.md" target="_blank" rel="noopener noreferrer" data-i18n="footArDocs">الدليل بالعربية</a>
+          <a href="https://github.com/am17jx/ai-agent-lab/blob/main/README.md" target="_blank" rel="noopener noreferrer" data-i18n="footEnDocs">English Docs</a>
+          <a href="https://github.com/am17jx/ai-agent-lab/issues" target="_blank" rel="noopener noreferrer" data-i18n="footIssues">المشاكل والاقتراحات</a>
+          <a href="https://github.com/am17jx/ai-agent-lab/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">ISC License</a>
+        </div>
+      </div>
+
+      <p class="footer-disclaimer" data-i18n="footerDisclaimer">
+        مشروع مستقل مفتوح المصدر، ليس من Anthropic ولا من OpenAI ولا تابعاً لهما. Claude و Claude Code منتجان لـ Anthropic، و Codex منتج لـ OpenAI.
+      </p>
+    </div>
+  </footer>
+
+  <!-- Lightbox Modal for Screenshots -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="معاينة الصورة">
+    <div class="lightbox-inner">
+      <img id="lightbox-img" src="" alt="" />
+      <div class="lightbox-bar">
+        <span id="lightbox-caption"></span>
+        <button type="button" class="btn btn-ghost btn-sm" id="lightbox-close" data-i18n="closeBtn">إغلاق</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
