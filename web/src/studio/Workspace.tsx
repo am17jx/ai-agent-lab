@@ -11,6 +11,7 @@ import { BACK_KEY, DIR, FORWARD_KEY, tr } from './lang';
 import { LayoutContext, type Layout } from './layout';
 import { MemberView } from './MemberView';
 import { useNewChat } from './NewSession';
+import { NotesView } from './NotesView';
 import { Overview } from './Overview';
 import { Panel, type PanelState } from './Panel';
 import { Nucleus, buttons, useMedia } from './parts';
@@ -253,6 +254,8 @@ function Center({ project, route, newChat, changes }: { project: Project; route:
       return <ReviewView project={project} item={route.item} />;
     case 'issues':
       return <IssuesView project={project} item={route.item} />;
+    case 'notes':
+      return <NotesView project={project} />;
     case 'reports':
       return route.item ? <ReportPage key={route.item} project={project} id={route.item} session={route.session === true} /> : <ReportsView project={project} />;
     case 'run':

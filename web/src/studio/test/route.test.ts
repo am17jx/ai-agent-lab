@@ -9,6 +9,7 @@ test('كل صفحة عنوانها يرجع لنفسها', () => {
     { page: 'project', pid: 'abc', team: 't1' },
     { page: 'project', pid: 'abc', team: 't1', member: 'm1' },
     { page: 'project', pid: 'abc', section: 'issues' },
+    { page: 'project', pid: 'abc', section: 'notes' },
     { page: 'project', pid: 'abc', section: 'checks', item: 'c/1' },
   { page: 'project', pid: 'abc', section: 'reports', item: 'r1' },
   { page: 'project', pid: 'abc', section: 'reports', item: 'r1', session: true },

@@ -62,6 +62,8 @@ function signal(op: AppOp) {
       return invalidate((key) => key.startsWith(urls.project(op.projectId)) && /\/(dir|file|changes|diff|tests|skills)\b/.test(key));
     case 'issues':
       return invalidate((key) => key === urls.issues(op.projectId));
+    case 'notes':
+      return invalidate((key) => key === urls.notes(op.projectId));
     case 'checks':
       return invalidate((key) => key === urls.checks(op.projectId) || key === urls.reports(op.projectId)); // كتابة التقرير تمشي بسجل الفحوصات
     case 'info':

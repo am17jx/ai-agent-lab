@@ -710,6 +710,22 @@ export interface CopyTests {
   touchedAt: number; // آخر تغيير بملفات المراجعة
 }
 
+// ملاحظة أو مهمة كتبها المستخدم للمشروع، حتى يرجعلها بعدين
+export interface ProjectNote {
+  id: number;
+  kind: 'note' | 'task';
+  text: string;
+  done: boolean;
+  createdAt: number;
+  updatedAt: number;
+  doneAt: number | null;
+}
+
+export interface NoteList {
+  notes: ProjectNote[];
+  counts: { tasks: number; notes: number }; // tasks: اللي بعدها ما خلصت
+}
+
 // ملاحظة على الفرق. line فاضي: على الملف كله
 export interface ReviewNote {
   id: string;
@@ -809,7 +825,7 @@ export type TeamOp = { op: 'state'; state: Partial<TeamState> };
 export type AppOp =
   | { op: 'chat'; chat: ChatSummary }
   | { op: 'chats'; projectId: string }
-  | { op: 'files' | 'issues' | 'checks' | 'runs' | 'usage' | 'copies' | 'skills' | 'reports'; projectId: string }
+  | { op: 'files' | 'issues' | 'notes' | 'checks' | 'runs' | 'usage' | 'copies' | 'skills' | 'reports'; projectId: string }
   | { op: 'projects' | 'catalog' | 'info' }
   | { op: 'team'; team: TeamSummary }
   | { op: 'team_removed'; projectId: string; teamId: string }

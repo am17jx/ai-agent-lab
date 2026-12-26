@@ -2,7 +2,7 @@
 import { useMemo, useSyncExternalStore } from 'react';
 
 // أقسام المشروع. item: عنصر واحد منها (مشكلة، أو تشغيل، أو جلسة فحص، أو نسخة معزولة، أو مهارة، أو تقرير)
-export const SECTIONS = ['review', 'checks', 'issues', 'reports', 'run', 'skills', 'usage'] as const;
+export const SECTIONS = ['review', 'checks', 'issues', 'notes', 'reports', 'run', 'skills', 'usage'] as const;
 export type Section = (typeof SECTIONS)[number];
 
 export type Route =

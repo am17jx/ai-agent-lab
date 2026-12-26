@@ -134,6 +134,7 @@ The app talks to `codex app-server` and passes it the team and issue tools throu
 | --- | --- |
 | Overview | The project's files, what is urgent, what is running, today's tokens, and the box for a new task |
 | Issues | Everything that needs attention: what the checks found, errors captured while the project ran, what agents noticed, and what you add yourself. Select issues and press fix to start an agent on them. A fix is checked again before the issue closes (see below) |
+| Notes & tasks | Your own list for the project: tasks you want to add or do later, ticked off when done, and free notes. "Do it" opens a new chat with the task's text, ready for you to send. Saved per project in `.agent-lab/notes/` |
 | Checks | Security, bugs, design, performance, tests, dependencies and maintainability. Each check is a separate Claude session without the file-editing tools, and it records what it finds as issues. Commands still ask you first |
 | Reports | Ready-made kinds of well-known software documents, and kinds you add yourself, written from your code on request (see below) |
 | Run | Start the project's own commands and watch the output. Errors in the output become issues |

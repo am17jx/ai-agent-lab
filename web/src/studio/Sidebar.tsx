@@ -1,5 +1,5 @@
 // القائمة الجانبية لمشروع: أقسامه، وجلساته وملفاته، وصرفه اليوم
-import { CircleAlert, FileText, Gauge, GitBranch, GitPullRequestArrow, GraduationCap, LayoutDashboard, Play, Plus, Settings, ShieldCheck, UsersRound, type LucideIcon } from 'lucide-react';
+import { CircleAlert, FileText, Gauge, GitBranch, GitPullRequestArrow, GraduationCap, LayoutDashboard, NotebookPen, Play, Plus, Settings, ShieldCheck, UsersRound, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { urls } from './client';
 import { focusDraft } from './drafts';
@@ -15,7 +15,7 @@ import { Sessions } from './Sessions';
 import { spent } from './spending';
 import { useStored } from './storage';
 import { WINDOWS } from './text';
-import type { Changes, CheckRun, CopyInfo, IssueList, Project, ReportList, RunList, UsageReport } from './types';
+import type { Changes, CheckRun, CopyInfo, IssueList, NoteList, Project, ReportList, RunList, UsageReport } from './types';
 import { limitColor, usedPercent } from './Usage';
 
 type ProjectRoute = Extract<Route, { page: 'project' }>;
@@ -54,6 +54,7 @@ export function Sidebar({ project, route, changes, activeFile, draftKey, onSetti
 // ---- أقسام المشروع ----
 function SectionNav({ pid, route }: { pid: string; route: ProjectRoute }) {
   const issues = useQuery<IssueList>(urls.issues(pid)).data?.counts;
+  const tasks = useQuery<NoteList>(urls.notes(pid)).data?.counts.tasks ?? 0;
   const checks = useQuery<{ runs: CheckRun[] }>(urls.checks(pid)).data?.runs ?? [];
   const runs = useQuery<RunList>(urls.run(pid)).data?.runs ?? [];
   const ready = (useQuery<{ copies: CopyInfo[] }>(urls.copies(pid)).data?.copies ?? []).filter((c) => c.files > 0 && !c.busy).length;
@@ -72,6 +73,7 @@ function SectionNav({ pid, route }: { pid: string; route: ProjectRoute }) {
         <NavLink {...link('issues')} icon={CircleAlert} mark={issues && issues.open > 0 && (
           <span title={issues.urgent ? tr(`${issues.urgent} منها مستعجلة`, `${issues.urgent} urgent`) : undefined} className={`min-w-5 rounded-full px-1.5 text-center text-[11px] font-medium leading-5 tabular-nums ${issues.urgent ? 'bg-danger/15 text-danger' : 'bg-line-strong text-ink-muted'}`}>{issues.open}<span className="sr-only">{tr(' مفتوحة', ' open')}</span></span>
         )}>{tr('المشاكل', 'Issues')}</NavLink>
+        <NavLink {...link('notes')} icon={NotebookPen} mark={tasks > 0 && <span title={tr('مهام بعدها ما خلصت', 'Tasks not done yet')} className="min-w-5 rounded-full bg-line-strong px-1.5 text-center text-[11px] font-medium leading-5 tabular-nums text-ink-muted">{tasks}<span className="sr-only">{tr(' مهام باقية', ' tasks left')}</span></span>}>{tr('الملاحظات والمهام', 'Notes & tasks')}</NavLink>
         <NavLink {...link('checks')} icon={ShieldCheck} mark={waiting ? <Dot className="bg-neon-rose" label={tr('ينتظر قرارك', 'Waiting for your decision')} /> : checking && <Dot className="animate-pulse bg-sky" label={tr('يفحص', 'checking')} />}>{tr('الفحوصات', 'Checks')}</NavLink>
         <NavLink {...link('reports')} icon={FileText} mark={asking.some((c) => c.check === 'report') ? <Dot className="bg-neon-rose" label={tr('ينتظر قرارك', 'Waiting for your decision')} /> : writing && <Dot className="animate-pulse bg-sky" label={tr('ينكتب', 'writing')} />}>{tr('التقارير', 'Reports')}</NavLink>
         <NavLink {...link('run')} icon={Play} mark={running > 0 && <Dot className="animate-pulse bg-sky" label={tr(`${count(running, NOUNS.command)} شغال`, `${count(running, NOUNS.command)} running`)} />}>{tr('التشغيل', 'Run')}</NavLink>

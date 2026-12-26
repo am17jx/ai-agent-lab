@@ -1,6 +1,6 @@
 // طلبات /api/studio. كل طلب يغيّر شي ينرسل بهيدر خاص، والسيرفر يرفضه بدونه (حماية من المواقع الثانية)
 import { LANG, tr } from './lang';
-import type { ChatSettings, ChatSummary, CheckId, CheckRun, CodexInfo, Decision, Effort, Info, Issue, IssueKind, Item, MergeResult, Preview, ReviewNote, Project, Report, ReportRun, ReportTypeInput, RunInfo, Severity, Skill, StaffPick, Suggestion, TeamSettings, TeamSummary } from './types';
+import type { ChatSettings, ChatSummary, CheckId, CheckRun, CodexInfo, Decision, Effort, Info, Issue, IssueKind, Item, MergeResult, Preview, ReviewNote, Project, ProjectNote, Report, ReportRun, ReportTypeInput, RunInfo, Severity, Skill, StaffPick, Suggestion, TeamSettings, TeamSummary } from './types';
 
 export const BASE = '/api/studio';
 
@@ -73,6 +73,7 @@ export const urls = {
   chats: (pid: string) => `${at(pid)}/chats`,
   teams: (pid: string) => `${at(pid)}/teams`,
   issues: (pid: string) => `${at(pid)}/issues`,
+  notes: (pid: string) => `${at(pid)}/notes`,
   checks: (pid: string) => `${at(pid)}/checks`,
   reports: (pid: string) => `${at(pid)}/reports`,
   report: (pid: string, id: string) => `${at(pid)}/reports/${id}`,
@@ -145,6 +146,9 @@ export const api = {
   updateIssue: (pid: string, id: number, changes: Partial<Pick<Issue, 'status' | 'severity' | 'note'>>) => call<Issue>('PATCH', `${urls.issues(pid)}/${id}`, changes),
   verifyIssue: (pid: string, id: number) => call<Issue>('POST', `${urls.issues(pid)}/${id}/verify`),
   setVerify: (pid: string, verify: boolean) => call('PUT', `${urls.issues(pid)}/options`, { verify }),
+  addNote: (pid: string, note: Pick<ProjectNote, 'kind' | 'text'>) => call<ProjectNote>('POST', urls.notes(pid), note),
+  updateNote: (pid: string, id: number, changes: Partial<Pick<ProjectNote, 'text' | 'done'>>) => call<ProjectNote>('PATCH', `${urls.notes(pid)}/${id}`, changes),
+  deleteNote: (pid: string, id: number) => call('DELETE', `${urls.notes(pid)}/${id}`),
   removeIssue: (pid: string, id: number) => call('DELETE', `${urls.issues(pid)}/${id}`),
   fixIssues: (pid: string, ids: number[], how: 'chat' | 'team', settings: Partial<TeamSettings>, isolated: boolean) => call<{ type: 'chat' | 'team'; id: string }>('POST', `${urls.issues(pid)}/fix`, { ids, how, settings, isolated }),
 
