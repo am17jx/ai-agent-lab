@@ -248,10 +248,14 @@ The tests use a fake Claude and a fake Codex, so they don't use your limits.
 
 ## Contributing
 
-Issues and pull requests are welcome, in Arabic or English. Before you send a change, run both test suites. Text shown to the user goes through `tr('عربي', 'English')`, and a test fails if one language is missing.
+Issues and pull requests are welcome, in Arabic or English. By sending a change, you agree that it is released under the [license](LICENSE) of this project and that am17jx may also license it commercially. Before you send it, run both test suites. Text shown to the user goes through `tr('عربي', 'English')`, and a test fails if one language is missing.
 
 ## Credits and license
 
 Started from [safa-thaaer/ai-agent-lab](https://github.com/safa-thaaer/ai-agent-lab) and rebuilt from there; the original history is kept in this repository.
 
-[ISC](LICENSE). This is an independent project, not made by or affiliated with Anthropic or OpenAI. Claude and Claude Code are products of Anthropic, Codex is a product of OpenAI, and using them is subject to their terms.
+**Free for noncommercial use only**, under the [PolyForm Noncommercial License 1.0.0](LICENSE). You may use, change and share it for personal projects, study, research, and work in schools, charities and government bodies, if you keep the license and copyright notices. You may not sell it, offer it as a paid product or service, or use it in commercial work. For a commercial license, [open an issue](https://github.com/am17jx/ai-agent-lab/issues).
+
+The parts that come from the original project, and versions up to commit `e2c3ed3`, remain under [ISC](LICENSE-ISC).
+
+This is an independent project, not made by or affiliated with Anthropic or OpenAI. Claude and Claude Code are products of Anthropic, Codex is a product of OpenAI, and using them is subject to their terms.

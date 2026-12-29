@@ -134,12 +134,12 @@
       instNoteDocker: 'يعزل الـ Agents داخل كونتينر يرى فقط مجلد المشاريع الذي تحدده في .env (يعمل بـ Claude داخل الكونتينر).',
       instNoteWin: 'على Windows 11 يكفي الضغط مرتين على agent-lab.cmd — يثبت الحزم ويبني الواجهة في أول تشغيل ثم يفتح المتصفح تلقائياً.',
 
-      footerTag: 'مفتوح المصدر · رخصة ISC',
+      footerTag: 'الكود متاح · للاستخدام غير التجاري',
       footRepo: 'المستودع',
       footArDocs: 'الدليل بالعربية',
       footEnDocs: 'English Docs',
       footIssues: 'المشاكل والاقتراحات',
-      footerDisclaimer: 'مشروع مستقل مفتوح المصدر، ليس من Anthropic ولا من OpenAI ولا تابعاً لهما. Claude و Claude Code منتجان لـ Anthropic، و Codex منتج لـ OpenAI.',
+      footerDisclaimer: 'مشروع مستقل، الكود متاح للاستخدام غير التجاري فقط ولا يجوز بيعه. ليس من Anthropic ولا من OpenAI ولا تابعاً لهما. Claude و Claude Code منتجان لـ Anthropic، و Codex منتج لـ OpenAI.',
       closeBtn: 'إغلاق',
     },
     en: {
@@ -258,12 +258,12 @@
       instNoteDocker: 'Keeps agents inside a container that only sees the projects folder set in .env (runs Claude inside Docker).',
       instNoteWin: 'On Windows 11 you can simply double-click agent-lab.cmd — first run installs packages, builds the UI, and opens your browser.',
 
-      footerTag: 'Open Source · ISC License',
+      footerTag: 'Source available · Noncommercial use',
       footRepo: 'Repository',
       footArDocs: 'Arabic Guide',
       footEnDocs: 'English Docs',
       footIssues: 'Issues & Feedback',
-      footerDisclaimer: 'An independent open-source project, not made by or affiliated with Anthropic or OpenAI. Claude and Claude Code are products of Anthropic; Codex is a product of OpenAI.',
+      footerDisclaimer: 'An independent project, free for noncommercial use only and not for sale. Not made by or affiliated with Anthropic or OpenAI. Claude and Claude Code are products of Anthropic; Codex is a product of OpenAI.',
       closeBtn: 'Close',
     },
   };
