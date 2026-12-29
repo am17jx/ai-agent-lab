@@ -60,6 +60,7 @@
       shotTeam: 'مدار الفريق',
       shotReview: 'المراجعة والدمج',
       shotIssues: 'المشاكل والتحقق',
+      shotNotes: 'الملاحظات والمهام',
       shotReport: 'التقارير والمخططات',
       zoomLabel: 'تكبير',
 
@@ -183,6 +184,7 @@
       shotTeam: 'Team Orbit',
       shotReview: 'Review & Merge',
       shotIssues: 'Issues & Verify',
+      shotNotes: 'Notes & Tasks',
       shotReport: 'Reports & Diagrams',
       zoomLabel: 'Expand',
 
@@ -604,6 +606,16 @@
         en: 'Findings from security/bug checks and errors captured while running your app land here. Select issues to fix and Agent Lab re-verifies before closing them.',
       },
       meta: 'Issues · Auto-Verification',
+    },
+    notes: {
+      img: { ar: 'images/ar-notes.png', en: 'images/en-notes.png' },
+      url: 'http://localhost:3000/shop-api/notes',
+      title: { ar: 'ملاحظاتك ومهامك محفوظة مع كل مشروع', en: 'Your notes and tasks, kept with each project' },
+      text: {
+        ar: 'اكتب ما تريد إضافته أو إنجازه لاحقاً، وأشّر على المهمة عندما تنتهي. زر «نفّذها» يفتح محادثة جديدة بنص المهمة، تراجعه ثم ترسله للـ Agent.',
+        en: 'Write down what you want to add or do later, and tick tasks off when they are done. “Do it” opens a new chat with the task’s text, ready for you to review and send to the agent.',
+      },
+      meta: 'Notes & Tasks · Per Project',
     },
     report: {
       img: { ar: 'images/ar-report.png', en: 'images/en-report.png' },
